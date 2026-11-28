@@ -39,9 +39,9 @@ defmodule YouCongress.Workers.StatementSynthesisWorkerTest do
 
   describe "perform/1" do
     test "submits and enqueues the polling worker when eligible" do
-      enable_synthesis_flag()
       statement = statement_fixture()
       fill_statement_with_quotes(statement.id, 25)
+      enable_synthesis_flag()
       fake_job_id = "fake:synthesis:#{statement.id}"
 
       Oban.Testing.with_testing_mode(:manual, fn ->
@@ -155,9 +155,9 @@ defmodule YouCongress.Workers.StatementSynthesisWorkerTest do
 
   describe "integration with the opinions-count sync trigger" do
     test "the sync worker triggers generation through the whole pipeline" do
-      enable_synthesis_flag()
       statement = statement_fixture()
       fill_statement_with_quotes(statement.id, 25)
+      enable_synthesis_flag()
 
       assert {:ok, _statement} =
                YouCongress.Workers.SyncStatementOpinionsCountWorker.perform(%Oban.Job{

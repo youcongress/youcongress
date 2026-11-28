@@ -137,6 +137,30 @@ defmodule YouCongress.VotesTest do
       assert {:ok, %Vote{}} = Votes.create_vote(valid_attrs)
     end
 
+    test "vote opinion changes keep the statement opinions count in sync" do
+      statement = statement_fixture(%{opinions_count: 0})
+      opinion = opinion_fixture()
+
+      assert {:ok, vote} =
+               Votes.create_vote(%{
+                 opinion_id: opinion.id,
+                 author_id: author_fixture().id,
+                 statement_id: statement.id,
+                 answer: :for
+               })
+
+      assert Repo.reload(statement).opinions_count == 1
+
+      assert {:ok, vote} = Votes.update_vote(vote, %{opinion_id: nil})
+      assert Repo.reload(statement).opinions_count == 0
+
+      assert {:ok, vote} = Votes.update_vote(vote, %{opinion_id: opinion.id})
+      assert Repo.reload(statement).opinions_count == 1
+
+      assert {:ok, _vote} = Votes.delete_vote(vote)
+      assert Repo.reload(statement).opinions_count == 0
+    end
+
     test "actor-aware vote writes enforce ownership and ignore forged actor metadata" do
       owner = user_fixture()
       attacker = user_fixture()

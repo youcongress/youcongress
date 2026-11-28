@@ -164,9 +164,9 @@ defmodule YouCongress.Statements.SynthesisTest do
 
   describe "maybe_enqueue/1" do
     test "enqueues a synthesis job when eligible" do
-      enable_synthesis_flag()
       statement = statement_fixture()
       fill_statement_with_quotes(statement.id, 25)
+      enable_synthesis_flag()
 
       Oban.Testing.with_testing_mode(:manual, fn ->
         assert :ok = Synthesis.maybe_enqueue(Statements.get_statement!(statement.id))

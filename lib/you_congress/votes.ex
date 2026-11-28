@@ -16,6 +16,7 @@ defmodule YouCongress.Votes do
   alias YouCongress.OpinionsStatements.OpinionStatement
   alias YouCongress.Votes.Vote
   alias YouCongress.Repo
+  alias YouCongress.Workers.SyncStatementOpinionsCountWorker
 
   @doc """
   Returns the list of votes.
@@ -1053,6 +1054,7 @@ defmodule YouCongress.Votes do
 
   defp maybe_refresh_vote_side_effects_after_create({:ok, %Vote{} = vote} = result) do
     maybe_enqueue_direct_vote_deleguee_refresh(vote)
+    enqueue_opinions_count_sync(vote)
     result
   end
 
@@ -1062,6 +1064,7 @@ defmodule YouCongress.Votes do
     maybe_enqueue_direct_vote_deleguee_refresh(vote, updated_vote)
     maybe_restore_delegated_vote_after_direct_vote_removal(vote, updated_vote)
     maybe_refresh_vote_verification_status(vote, updated_vote)
+    enqueue_opinions_count_sync(vote, updated_vote)
     result
   end
 
@@ -1093,6 +1096,30 @@ defmodule YouCongress.Votes do
   defp refresh_vote_side_effects_after_delete(vote) do
     maybe_enqueue_direct_vote_deleguee_refresh(vote)
     maybe_restore_delegated_vote_after_direct_vote_removal(vote, nil)
+    enqueue_opinions_count_sync(vote)
+  end
+
+  defp enqueue_opinions_count_sync(%Vote{opinion_id: nil}), do: :ok
+
+  defp enqueue_opinions_count_sync(%Vote{statement_id: statement_id}) do
+    enqueue_opinions_count_sync(statement_id)
+  end
+
+  defp enqueue_opinions_count_sync(statement_id) when is_integer(statement_id) do
+    %{"statement_id" => statement_id}
+    |> SyncStatementOpinionsCountWorker.new()
+    |> Oban.insert()
+  end
+
+  defp enqueue_opinions_count_sync(original_vote, updated_vote) do
+    if original_vote.statement_id != updated_vote.statement_id or
+         original_vote.opinion_id != updated_vote.opinion_id do
+      [original_vote, updated_vote]
+      |> Enum.reject(&is_nil(&1.opinion_id))
+      |> Enum.map(& &1.statement_id)
+      |> Enum.uniq()
+      |> Enum.each(&enqueue_opinions_count_sync/1)
+    end
   end
 
   defp maybe_enqueue_direct_vote_deleguee_refresh(%Vote{} = vote) do
