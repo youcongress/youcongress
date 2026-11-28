@@ -15,6 +15,7 @@ defmodule YouCongressWeb.LatestLive.Index do
 
   @per_page 15
   @author_votes_limit 5
+  @quote_date_min_opinions 25
 
   @impl true
   def mount(params, session, socket) do
@@ -122,7 +123,8 @@ defmodule YouCongressWeb.LatestLive.Index do
       StatementQueries.get_newest_opinion_cards(
         offset: offset,
         limit: per_page,
-        order_by: socket.assigns.feed_order
+        order_by: socket.assigns.feed_order,
+        min_opinions: min_opinions(socket.assigns.feed_order)
       )
 
     if cards == [] do
@@ -140,6 +142,9 @@ defmodule YouCongressWeb.LatestLive.Index do
       |> assign(:has_more_cards, length(cards) == per_page)
     end
   end
+
+  defp min_opinions(:quote_date), do: @quote_date_min_opinions
+  defp min_opinions(:added), do: 0
 
   @doc """
   Splits the loaded cards into date groups ("Today", "Yesterday", ...) so the

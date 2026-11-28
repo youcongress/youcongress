@@ -615,12 +615,14 @@ defmodule YouCongress.Statements.StatementQueries do
   Options:
   - :hall_name - filter by hall (default "all")
   - :order_by - `:quote_date` (default) or `:added`
+  - :min_opinions - minimum cached opinion count for a statement (default 0)
   - :offset - number of cards to skip
   - :limit - max cards to return
   """
   def get_newest_opinion_cards(opts \\ []) do
     hall_name = Keyword.get(opts, :hall_name, "all")
     order_by = Keyword.get(opts, :order_by, :quote_date)
+    min_opinions = Keyword.get(opts, :min_opinions, 0)
     offset = Keyword.get(opts, :offset, 0)
     limit = Keyword.get(opts, :limit, 15)
 
@@ -636,9 +638,10 @@ defmodule YouCongress.Statements.StatementQueries do
         {"", [], 1}
       end
 
-    offset_param = "$#{param_idx}"
-    limit_param = "$#{param_idx + 1}"
-    params = params ++ [offset, limit]
+    min_opinions_param = "$#{param_idx}"
+    offset_param = "$#{param_idx + 1}"
+    limit_param = "$#{param_idx + 2}"
+    params = params ++ [min_opinions, offset, limit]
 
     sql = """
     WITH ranked_votes AS (
@@ -669,6 +672,7 @@ defmodule YouCongress.Statements.StatementQueries do
       WHERE o.verification_status IN ('verified', 'ai_verified', 'endorsed')
         AND os.verification_status IN ('verified', 'ai_verified', 'endorsed')
         AND v.verification_status IN ('verified', 'ai_verified', 'endorsed')
+        AND s.opinions_count >= #{min_opinions_param}
     ),
     deduplicated_opinions AS (
       SELECT

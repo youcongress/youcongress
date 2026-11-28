@@ -15,8 +15,9 @@ defmodule YouCongressWeb.LatestLiveTest do
   alias YouCongress.Opinions.Opinion
   alias YouCongress.OpinionsStatements.OpinionStatement
   alias YouCongress.Repo
+  alias YouCongress.Statements.Statement
 
-  defp add_opinion(statement, author, attrs) do
+  defp add_opinion(statement, author, attrs, opinions_count \\ 25) do
     opinion =
       attrs
       |> Keyword.put(:author_id, author.id)
@@ -30,17 +31,23 @@ defmodule YouCongressWeb.LatestLiveTest do
     )
     |> Repo.update_all(set: [verification_status: :ai_verified])
 
-    vote_fixture(
-      Map.merge(
-        %{
-          statement_id: statement.id,
-          author_id: author.id,
-          opinion_id: opinion.id,
-          verification_status: :ai_verified
-        },
-        Map.new(attrs)
+    vote =
+      vote_fixture(
+        Map.merge(
+          %{
+            statement_id: statement.id,
+            author_id: author.id,
+            opinion_id: opinion.id,
+            verification_status: :ai_verified
+          },
+          Map.new(attrs)
+        )
       )
-    )
+
+    from(s in Statement, where: s.id == ^statement.id)
+    |> Repo.update_all(set: [opinions_count: opinions_count])
+
+    vote
   end
 
   describe "new page" do
@@ -127,6 +134,38 @@ defmodule YouCongressWeb.LatestLiveTest do
       refute html =~ "Older against opinion"
     end
 
+    test "quote-date mode only shows opinions from statements with at least 25 opinions", %{
+      conn: conn
+    } do
+      small_statement = statement_fixture(title: "Statement with 24 opinions")
+      eligible_statement = statement_fixture(title: "Statement with 25 opinions")
+
+      add_opinion(
+        small_statement,
+        author_fixture(),
+        [content: "Opinion from small statement", date: ~D[2026-01-02]],
+        24
+      )
+
+      add_opinion(
+        eligible_statement,
+        author_fixture(),
+        [content: "Opinion from eligible statement", date: ~D[2026-01-01]],
+        25
+      )
+
+      {:ok, view, html} = live(conn, ~p"/")
+
+      assert html =~ "Opinion from eligible statement"
+      refute html =~ "Opinion from small statement"
+
+      view |> element("button[phx-click='toggle-switch']") |> render_click()
+      added_html = render(view)
+
+      assert added_html =~ "Opinion from eligible statement"
+      assert added_html =~ "Opinion from small statement"
+    end
+
     test "shows a quote only once when it is linked to multiple statements", %{conn: conn} do
       first_statement = statement_fixture(title: "First linked statement")
       second_statement = statement_fixture(title: "Second linked statement")
@@ -156,6 +195,9 @@ defmodule YouCongressWeb.LatestLiveTest do
           opinion_id: opinion.id,
           verification_status: :ai_verified
         })
+
+        from(s in Statement, where: s.id == ^statement.id)
+        |> Repo.update_all(set: [opinions_count: 25])
       end
 
       {:ok, view, html} = live(conn, ~p"/")
