@@ -28,6 +28,11 @@ defmodule YouCongressWeb.Router do
     plug(YouCongressWeb.Plugs.MCPClusterGuard)
   end
 
+  # Public image responses do not need sessions or the HTML browser pipeline.
+  scope "/", YouCongressWeb do
+    get("/reconsider/:slug/thumbnail", ReconsiderController, :thumbnail)
+  end
+
   scope "/", YouCongressWeb do
     pipe_through(:browser)
 

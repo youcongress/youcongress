@@ -5,6 +5,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Authors
   alias YouCongress.Delegations
   alias YouCongress.Reconsiderations
+  alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
   alias YouCongressWeb.SEO
 
@@ -579,52 +580,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     "Add a link or button to this page in your article."
   end
 
-  defp youtube_embed_url(%{content_type: :video, content_url: content_url}) do
-    with %URI{host: host} = uri <- URI.parse(content_url),
-         host when is_binary(host) <- normalize_host(host),
-         video_id when is_binary(video_id) <- youtube_video_id(uri, host),
-         true <- valid_youtube_video_id?(video_id) do
-      "https://www.youtube-nocookie.com/embed/#{video_id}"
-    else
-      _ -> nil
-    end
-  end
-
-  defp youtube_embed_url(_reconsideration), do: nil
-
-  defp normalize_host(host) do
-    host
-    |> String.downcase()
-    |> String.trim_leading("www.")
-  end
-
-  defp youtube_video_id(uri, "youtu.be"), do: first_path_segment(uri.path)
-
-  defp youtube_video_id(uri, host) when host in ["youtube.com", "m.youtube.com"] do
-    case String.split(uri.path || "", "/", trim: true) do
-      [prefix, video_id | _rest] when prefix in ["embed", "live", "shorts", "v"] ->
-        video_id
-
-      _other ->
-        uri.query
-        |> Kernel.||("")
-        |> URI.decode_query()
-        |> Map.get("v")
-    end
-  end
-
-  defp youtube_video_id(_uri, _host), do: nil
-
-  defp first_path_segment(path) do
-    path
-    |> Kernel.||("")
-    |> String.split("/", trim: true)
-    |> List.first()
-  end
-
-  defp valid_youtube_video_id?(video_id),
-    do: String.match?(video_id, ~r/^[A-Za-z0-9_-]{11}$/)
-
   defp default_description(reconsideration) do
     "Did this #{content_label(reconsideration)} change your mind? Record your before and now positions."
   end
@@ -684,48 +639,60 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         >
           Created on YouCongress by {author_name(@reconsideration.creator)}
         </p>
-        <%= if embed_url = youtube_embed_url(@reconsideration) do %>
+        <%= if video_id = YouTube.video_id(@reconsideration) do %>
           <div class="mx-auto mt-6 aspect-video max-w-xl overflow-hidden rounded-xl bg-gray-100 shadow-sm">
             <iframe
               :if={@load_video}
               id="reconsider-youtube-video"
               class="h-full w-full"
-              src={embed_url <> "?autoplay=1"}
+              src={"https://www.youtube-nocookie.com/embed/#{video_id}?autoplay=1"}
               title={"YouTube video: #{@reconsideration.title}"}
               referrerpolicy="strict-origin-when-cross-origin"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowfullscreen
             ></iframe>
-            <div :if={!@load_video} class="flex h-full flex-col items-center justify-center gap-3 p-6">
-              <button
-                id="load-reconsider-video"
-                type="button"
-                phx-click="load-video"
-                aria-describedby="reconsider-video-privacy"
-                class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500"
-              >
-                Play video
-              </button>
-              <p id="reconsider-video-privacy" class="max-w-sm text-sm text-gray-600">
-                Playing shares your IP address and browser data with YouTube.
-                <.link
-                  href={~p"/privacy-policy#youtube-videos"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-indigo-700 underline"
-                >
-                  Privacy details
-                </.link>
-              </p>
+            <button
+              :if={!@load_video}
+              id="load-reconsider-video"
+              type="button"
+              phx-click="load-video"
+              aria-describedby="reconsider-video-privacy"
+              class="group relative flex h-full w-full items-center justify-center bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <img
+                id="reconsider-video-preview"
+                src={~p"/reconsider/#{@reconsideration.slug}/thumbnail"}
+                alt=""
+                width="480"
+                height="360"
+                class="absolute inset-0 h-full w-full object-cover"
+              />
+              <span class="absolute inset-0 bg-black/20 group-hover:bg-black/30" aria-hidden="true"></span>
+              <span class="relative inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg group-hover:bg-indigo-500">
+                <.icon name="hero-play-solid" class="h-5 w-5" /> Play video
+              </span>
+            </button>
+          </div>
+          <div :if={!@load_video} class="mx-auto mt-3 max-w-xl space-y-2">
+            <p id="reconsider-video-privacy" class="text-sm text-gray-600">
+              Playing shares your IP address and browser data with YouTube.
               <.link
-                href={@reconsideration.content_url}
+                href={~p"/privacy-policy#youtube-videos"}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-sm text-indigo-700 underline"
+                class="text-indigo-700 underline"
               >
-                Watch on YouTube ↗
+                Privacy details
               </.link>
-            </div>
+            </p>
+            <.link
+              href={@reconsideration.content_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-indigo-700 underline"
+            >
+              Watch on YouTube ↗
+            </.link>
           </div>
           <button
             :if={@load_video}

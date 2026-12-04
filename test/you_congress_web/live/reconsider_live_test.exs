@@ -479,6 +479,13 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     refute has_element?(view, "iframe")
     refute html =~ "https://www.youtube-nocookie.com/embed/"
+    refute html =~ "i.ytimg.com"
+
+    assert has_element?(
+             view,
+             "#load-reconsider-video img[src='/reconsider/#{reconsideration.slug}/thumbnail']"
+           )
+
     assert has_element?(view, "#load-reconsider-video", "Play video")
 
     assert has_element?(
@@ -495,10 +502,12 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     assert has_element?(view, ".mx-auto.max-w-xl #reconsider-youtube-video")
     refute has_element?(view, "#load-reconsider-video")
+    refute has_element?(view, "#reconsider-video-preview")
     refute html =~ "Open the original video"
     view |> element("#unload-reconsider-video") |> render_click()
     refute has_element?(view, "iframe")
     assert has_element?(view, "#load-reconsider-video", "Play video")
+    assert has_element?(view, "#reconsider-video-preview")
     refute render(view) =~ "https://www.youtube-nocookie.com/embed/"
   end
 
