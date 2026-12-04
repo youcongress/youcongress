@@ -7,7 +7,7 @@ defmodule YouCongress.Privacy.AccountExport do
 
   # Explicit field lists prevent new credential or internal fields from silently
   # becoming downloadable. Session tokens, password hashes and API secrets are excluded.
-  @user_fields ~w(id email phone_number email_confirmed_at phone_number_confirmed_at
+  @user_fields ~w(id email phone_number email_confirmed_at adult_confirmed_at phone_number_confirmed_at
     phone_verification_prompt_dismissed_at newsletter_subscription_prompt_dismissed_at
     newsletter signup_method author_id inserted_at updated_at)a
   @profile_fields ~w(id name username twitter_id_str twitter_username google_id profile_image_url

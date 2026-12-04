@@ -19,23 +19,35 @@ defmodule YouCongress.AmplitudeTest do
     end)
   end
 
-  test "queues consented events with the consent marker" do
+  test "cannot be re-enabled by a legacy key or consent marker" do
+    refute Amplitude.enabled?()
+
     Oban.Testing.with_testing_mode(:manual, fn ->
-      assert {:ok, %Oban.Job{}} =
+      assert :ok =
                Amplitude.track_event("Test event", "user-123", %{}, analytics_consent: true)
 
-      assert_enqueued(
-        worker: AmplitudeEventWorker,
-        args: %{
-          "event_type" => "Test event",
-          "user_id" => "user-123",
-          "analytics_consent" => true
-        }
-      )
+      refute_enqueued(worker: AmplitudeEventWorker)
     end)
   end
 
   test "does not deliver an event without explicit consent" do
     assert :ok = Amplitude.deliver_event("Test event", "user-123")
+  end
+
+  test "old queued events are discarded without HTTP delivery" do
+    assert :ok =
+             perform_job(AmplitudeEventWorker, %{
+               "event_type" => "old event",
+               "user_id" => "user-123",
+               "analytics_consent" => true
+             })
+
+    assert :ok =
+             perform_job(YouCongress.Workers.TrackWorker, %{
+               "event_type" => "old event",
+               "current_user_id" => 123,
+               "author_id" => 456,
+               "analytics_consent" => true
+             })
   end
 end

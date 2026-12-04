@@ -38,6 +38,8 @@ defmodule YouCongress.AccountsFixtures do
       |> valid_user_attributes()
       |> YouCongress.Accounts.x_register_user(author_attrs)
 
+    user = maybe_confirm_adult(user, attrs)
+
     if confirm_email_and_phone_number? do
       {:ok, user} = YouCongress.Accounts.confirm_user_email(user)
       {:ok, user} = YouCongress.Accounts.confirm_user_phone(user)
@@ -79,10 +81,21 @@ defmodule YouCongress.AccountsFixtures do
     {:ok, %{user: user}} =
       YouCongress.Accounts.google_register_user(user_attrs, author_attrs)
 
+    user = maybe_confirm_adult(user, attrs)
+
     if confirm_email_and_phone_number? do
       {:ok, user} = YouCongress.Accounts.confirm_user_email(user)
       {:ok, user} = YouCongress.Accounts.confirm_user_phone(user)
 
+      user
+    else
+      user
+    end
+  end
+
+  defp maybe_confirm_adult(user, attrs) do
+    if Map.get(attrs, :adult_confirmed_at, Map.get(attrs, "adult_confirmed_at", true)) do
+      {:ok, user} = YouCongress.Accounts.confirm_adult_eligibility(user, true)
       user
     else
       user

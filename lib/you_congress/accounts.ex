@@ -978,6 +978,9 @@ defmodule YouCongress.Accounts do
             Permissions.blocked?(user) ->
               {:error, :invalid_api_key}
 
+            !adult_confirmed?(user) ->
+              {:error, :invalid_api_key}
+
             !api_key_scope_allows?(api_key.scope, opts[:required_scope]) ->
               {:error, :insufficient_scope}
 
@@ -1037,6 +1040,21 @@ defmodule YouCongress.Accounts do
   end
 
   defp phone_number_present?(_), do: false
+
+  @doc "Records an explicit 18-or-over self-declaration, not identity verification or GDPR consent."
+  def confirm_adult_eligibility(%User{id: id}, true) do
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    from(user in User, where: user.id == ^id and is_nil(user.adult_confirmed_at))
+    |> Repo.update_all(set: [adult_confirmed_at: now])
+
+    {:ok, Repo.get!(User, id)}
+  end
+
+  def confirm_adult_eligibility(%User{}, _), do: {:error, :confirmation_required}
+
+  def adult_confirmed?(%User{adult_confirmed_at: %NaiveDateTime{}}), do: true
+  def adult_confirmed?(_), do: false
 
   def sign_up_complete?(user) do
     # All users need to have email, X users and newer users must confirm it

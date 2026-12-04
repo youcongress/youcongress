@@ -3,7 +3,7 @@ defmodule YouCongressWeb.ReturnTo do
   Helpers for carrying local return paths through authentication flows.
   """
 
-  @blocked_paths ["/log_in", "/log_out", "/sign_up", "/welcome"]
+  @blocked_paths ["/log_in", "/log_out", "/sign_up", "/welcome", "/account/age"]
 
   def sanitize(nil), do: nil
 

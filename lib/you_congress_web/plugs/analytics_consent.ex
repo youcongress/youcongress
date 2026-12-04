@@ -1,38 +1,18 @@
 defmodule YouCongressWeb.Plugs.AnalyticsConsent do
-  @moduledoc """
-  Makes the browser's analytics preference available to controllers and LiveViews.
-  """
+  @moduledoc "Removes obsolete analytics consent from returning browsers."
 
   import Plug.Conn
 
-  alias YouCongress.AnalyticsConsent
-
   @cookie_name "youcongress_cookie_consent"
-  @session_key :analytics_consent
 
   def init(opts), do: opts
 
   def call(conn, _opts) do
-    conn = fetch_cookies(conn)
-    granted? = conn.cookies[@cookie_name] == "accepted"
+    YouCongress.AnalyticsConsent.set_for_process(false)
+    conn = conn |> fetch_cookies() |> delete_session(:analytics_consent)
 
-    AnalyticsConsent.set_for_process(granted?)
-    sync_session_consent(conn, granted?)
-  end
-
-  defp sync_session_consent(conn, true) do
-    if get_session(conn, @session_key) == true do
-      conn
-    else
-      put_session(conn, @session_key, true)
-    end
-  end
-
-  defp sync_session_consent(conn, false) do
-    if get_session(conn, @session_key) == true do
-      delete_session(conn, @session_key)
-    else
-      conn
-    end
+    if Map.has_key?(conn.cookies, @cookie_name),
+      do: delete_resp_cookie(conn, @cookie_name, path: "/"),
+      else: conn
   end
 end

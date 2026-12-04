@@ -75,14 +75,14 @@ defmodule YouCongressWeb.PageControllerTest do
     refute html =~ "Cookie settings"
   end
 
-  test "GET / shows analytics choices to a logged-in user", %{conn: conn} do
+  test "GET / does not show retired analytics controls to a logged-in user", %{conn: conn} do
     conn = conn |> log_in_as_user() |> get(~p"/")
     html = html_response(conn, 200)
 
-    assert html =~ ~s(id="cookie-banner")
-    assert html =~ "Allow optional usage analytics with Amplitude"
+    refute html =~ ~s(id="cookie-banner")
+    refute html =~ "Allow optional usage analytics with Amplitude"
     refute html =~ "Plausible provides separate cookieless aggregate audience measurement"
-    assert html =~ "Cookie settings"
+    refute html =~ "Cookie settings"
     refute html =~ "usage events to Amplitude"
   end
 
@@ -92,7 +92,9 @@ defmodule YouCongressWeb.PageControllerTest do
     assert html =~ "Privacy Policy"
     assert html =~ "Hector Perez Arenas is the data controller"
     assert html =~ "Open Source Collective, Inc."
-    assert html =~ "We do not send usage events to Amplitude unless you select"
+    assert html =~ "We stopped sending product-analytics events to Amplitude"
+    assert html =~ "Madrid, Spain"
+    assert html =~ "Render hosts our PostgreSQL database"
     assert html =~ "standard Plausible service"
     assert html =~ "Substack Inc. manages subscriptions and delivery"
     text = html |> Floki.parse_document!() |> Floki.text() |> String.replace(~r/\s+/, " ")

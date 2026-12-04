@@ -134,6 +134,22 @@ defmodule YouCongressWeb.UserAuth do
     end
   end
 
+  def require_adult_confirmation(conn, _opts) do
+    user = conn.assigns[:current_user]
+
+    allowed_paths =
+      ~w(/account/age /sign_up /log_out /terms /privacy-policy /faq /settings /settings/account-data.json)
+
+    if user && !Accounts.adult_confirmed?(user) && conn.request_path not in allowed_paths do
+      conn
+      |> put_session(:age_return_to, ReturnTo.sanitize(current_path(conn)))
+      |> redirect(to: ~p"/account/age")
+      |> halt()
+    else
+      conn
+    end
+  end
+
   def redirect_to_user_registration_if_email_unconfirmed(conn, _opts) do
     user = conn.assigns[:current_user]
 
@@ -141,7 +157,9 @@ defmodule YouCongressWeb.UserAuth do
       ~p"/sign_up",
       ~p"/log_out",
       ~p"/terms",
-      ~p"/privacy-policy"
+      ~p"/privacy-policy",
+      ~p"/account/age",
+      ~p"/settings/account-data.json"
     ]
 
     allow_prefix = ["/dev/mailbox", "/users/confirm/"]
@@ -314,6 +332,10 @@ defmodule YouCongressWeb.UserAuth do
     cond do
       Accounts.Permissions.blocked?(user) ->
         {:halt, live_access_denied(socket, "Your account is blocked.", ~p"/")}
+
+      user && !Accounts.adult_confirmed?(user) &&
+          socket.view not in [YouCongressWeb.UserRegistrationLive, YouCongressWeb.SettingsLive] ->
+        {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/account/age")}
 
       access_allowed?(access, user) ->
         {:cont, Phoenix.Component.assign(socket, :current_user, user)}

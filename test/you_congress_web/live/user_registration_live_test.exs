@@ -113,7 +113,7 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       end)
     end
 
-    test "defers pre-registration votes until the magic link confirms the email", %{
+    test "defers pre-registration votes until email and adult confirmation", %{
       conn: conn
     } do
       email = unique_user_email()
@@ -145,6 +145,10 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
 
       assert {:ok, confirmed_user} = Accounts.consume_magic_login_token(token)
       assert confirmed_user.email_confirmed_at
+      refute Votes.get_by(%{author_id: user.author_id, statement_id: statement.id})
+
+      {:ok, confirmed_user} = Accounts.confirm_adult_eligibility(confirmed_user, true)
+      assert :ok = YouCongress.PendingActions.process_staged(confirmed_user)
       assert Votes.get_by(%{author_id: user.author_id, statement_id: statement.id}).answer == :for
       refute Repo.get_by(PendingRegistrationAction, user_id: user.id)
     end

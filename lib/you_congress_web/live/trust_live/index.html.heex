@@ -456,7 +456,7 @@
     <p>{@metrics.councils} councils · {@metrics.published} published councils</p>
     <p :for={{status, count} <- @metrics.requests}>{status}: {count} evidence requests</p>
     <p>
-      Reconsider reports changes in participants' stated positions, not causal effects of content. Participation, explanation views, saves, and referrals are measured only with analytics consent.
+      Reconsider reports changes in participants' stated positions, not causal effects of content.
     </p>
   </section>
   <p :if={!@current_user && @live_action in [:recommendations, :communities]}>

@@ -12,14 +12,15 @@ defmodule YouCongressWeb.Plugs.AnalyticsConsentTest do
     %{conn: conn}
   end
 
-  test "grants consent only for an accepted cookie", %{conn: conn} do
+  test "expires the obsolete accepted cookie without enabling tracking", %{conn: conn} do
     conn =
       conn
       |> put_req_cookie(@cookie_name, "accepted")
       |> AnalyticsConsentPlug.call([])
 
-    assert AnalyticsConsent.granted?()
-    assert get_session(conn, :analytics_consent)
+    refute AnalyticsConsent.granted?()
+    refute get_session(conn, :analytics_consent)
+    assert conn.resp_cookies[@cookie_name].max_age == 0
   end
 
   test "does not grant consent for another cookie value", %{conn: conn} do

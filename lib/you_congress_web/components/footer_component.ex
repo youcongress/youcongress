@@ -13,9 +13,6 @@ defmodule YouCongressWeb.Components.FooterComponent do
       <.link href={~p"/terms"}>Terms</.link>
       · <.link href={~p"/privacy-policy"}>Privacy</.link>
       · <.link href={~p"/moloch"}>Understanding Moloch</.link>
-      <%= if @current_user do %>
-        · <button type="button" data-cookie-settings class="hover:underline">Cookie settings</button>
-      <% end %>
       · <.link href="mailto:hello@youcongress.org" target="_blank">Contact</.link>
     </footer>
     """

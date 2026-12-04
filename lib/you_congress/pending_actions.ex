@@ -1,7 +1,7 @@
 defmodule YouCongress.PendingActions do
   @moduledoc """
   Stores actions collected before authentication and applies them only after
-  the user has proved control of their email address.
+  the user has proved control of their email address and confirmed they are 18 or over.
   """
 
   import Ecto.Query
@@ -74,6 +74,7 @@ defmodule YouCongress.PendingActions do
   defp process_locked(_user, nil), do: :ok
 
   defp process_locked(%User{email_confirmed_at: nil}, _pending_action), do: :ok
+  defp process_locked(%User{adult_confirmed_at: nil}, _pending_action), do: :ok
 
   defp process_locked(user, %PendingRegistrationAction{} = pending_action) do
     if DateTime.compare(pending_action.expires_at, DateTime.utc_now()) == :gt do

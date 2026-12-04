@@ -20,21 +20,13 @@ defmodule YouCongress.TrackTest do
     end)
   end
 
-  test "records consent when enqueueing an event" do
+  test "does not enqueue events even with legacy consent" do
     user = %User{id: 123, author_id: nil}
     AnalyticsConsent.set_for_process(true)
 
     Oban.Testing.with_testing_mode(:manual, fn ->
-      assert {:ok, %Oban.Job{}} = Track.event("Test event", user)
-
-      assert_enqueued(
-        worker: TrackWorker,
-        args: %{
-          "event_type" => "Test event",
-          "current_user_id" => 123,
-          "analytics_consent" => true
-        }
-      )
+      assert :ok = Track.event("Test event", user)
+      refute_enqueued(worker: TrackWorker)
     end)
   end
 

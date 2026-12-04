@@ -1,6 +1,6 @@
 # YouCongress privacy operations and open decisions
 
-Owner: Hector Perez Arenas. Contact: support@youcongress.org. Updated: 2026-12-04.
+Owner: Hector Perez Arenas, Madrid, Spain. Contact: support@youcongress.org, monitored by Hector. Updated: 2026-12-04.
 
 The technical controls below are part of remediation, not a completed GDPR sign-off. The controller must resolve the open decisions and verify provider settings before making a compliance claim. Keep completed request logs, contracts, incident evidence and identifiable assessment records in restricted storage, not this public repository.
 
@@ -11,15 +11,18 @@ The technical controls below are part of remediation, not a completed GDPR sign-
 - YouTube players load only on request and can be unloaded. This does not control Google's subsequent processing or remove data it has already received.
 - Phoenix filters parameter values. AppSignal configuration disables automatic form parameters, sessions and request headers. OAuth callbacks no longer log state values or raw provider errors. This is not a guarantee that every exception, URL, infrastructure log or provider record is free of personal data.
 - Settings offers an authenticated, non-cacheable account-data JSON download. It excludes credentials and other accounts' private records. It is not a complete subject-access response: provider records, support correspondence, verification activity and other applicable records must also be assessed.
-- Newsletter consent records, optional Amplitude consent, seven-day rate-limit pruning and 24-hour pending-action expiry already exist. Verify the production jobs and provider settings separately.
+- Amplitude delivery and enqueueing are retired, including old queued events. Its banner is removed and old preference cookies are expired. Historical data held by Amplitude still requires an account-level deletion/retention check.
+- Account participation requires a one-time 18-or-over self-declaration, checked for browser/LiveView access and API keys. Pending actions are not applied before age and email confirmation. The record is a timestamp, not a birth date or identity check; it is not special-category consent. Existing choices have not been quarantined or deleted.
+- Newsletter consent records, seven-day rate-limit pruning and 24-hour pending-action expiry already exist. Verify the production jobs and provider settings separately.
 
-## Decisions required from the controller
+## Confirmed decisions and remaining approvals
 
-1. Confirm the controller's country of establishment, operating purposes and Open Source Collective's actual contractual role. Fiscal sponsorship alone is not a GDPR exemption.
-2. Select and document an Article 6 basis and applicable Article 9 condition for votes, Reconsider responses, Council choices and inferred positions. If Spanish law applies, assess the restriction on consent where the principal purpose is identifying ideology or other listed characteristics. Do not treat a checkbox as resolving that question. [Spanish law, Article 9](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a9)
-3. Decide whether to retain Amplitude and whether minors may participate. Verify applicable age and parental-consent requirements before changing eligibility; an age checkbox alone does not establish compliance.
-4. Approve treatment of legacy private choices without recorded consent. Do not infer consent from continued use or silently bulk-delete existing choices. The proposed approach is to suspend use pending a valid choice, with any deletion deadline explicitly approved.
-5. Confirm the support mailbox owner, request-handling capacity, production access, provider agreements and actual deletion, backup and log-retention arrangements.
+Hector confirmed operation from Madrid, user-chosen participation rather than ideological classification or advertising targeting, Amplitude removal, adults-only participation, and his ownership of the support mailbox. He specified one month for backup/log retention. This is the retention policy to verify against deployed settings, not evidence that every provider or exported copy already follows it.
+
+1. Select and document an Article 6 basis and applicable Article 9 condition for votes, Reconsider responses, Council choices and inferred positions. Spanish law restricts consent alone where the principal purpose is identifying ideology or other listed characteristics. The stated participation purpose matters, but actual inferred-position features also require assessment; an age declaration or checkbox does not resolve this question. [Spanish law, Article 9](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a9)
+2. Resolve legacy private choices only after reviewing the previous notices, actions and available consent evidence. A missing database consent field is not itself proof that no lawful basis existed. If the basis cannot be substantiated, a proposed suspension would stop using affected choices for results, inference and recommendations while the person makes a fresh choice. It would not publish anything, close the account, or automatically delete choices. No such suspension or bulk deletion is approved yet.
+3. If a temporary hold is appropriate, document its lawful basis, restricted access and short deadline: storage is still processing. Thirty days was a proposed grace period, not a GDPR requirement. Continued silence is not consent, and fresh consent cannot cure past unlawful processing.
+4. Verify provider agreements, production settings, backup/export/log expiry, restore handling and the actual Open Source Collective agreement. Confirm whether its role goes beyond fiscal sponsorship. An age self-declaration is a proportionate initial eligibility control, not a guarantee of users' ages; handle reports of underage accounts promptly.
 
 If consent is selected, implement a clearly scoped first-use choice, refusal without losing unrelated browsing/account functions, a minimal record of the statement/version and time accepted, and comparably easy online withdrawal. Cover guest drafts, registration, OAuth, APIs and resumed pending actions before processing starts. Separate optional analytics, newsletters and deliberate public publication. Existing data requires its own remediation decision; fresh consent cannot retrospectively cure unlawful processing. [EDPB consent guidance](https://www.edpb.europa.eu/system/files/documents/files/file1/edpb_guidelines_202005_consent_en.pdf)
 
@@ -29,18 +32,34 @@ All rows concern YouCongress processing under the controller above. Record the a
 
 | Activity | Data and source | Purpose and basis to validate | Retention and remaining evidence |
 | --- | --- | --- | --- |
-| Accounts and authentication | User-supplied email, optional phone, profile, login identifiers; Google/X where chosen | Requested account service and security; allocate contract and legitimate-interest purposes precisely | Account lifecycle, unused accounts, login tokens, provider records and deletion process |
+| Accounts and authentication | User-supplied email, optional phone, profile, login identifiers and timestamp of 18-or-over declaration; Google/X where chosen | Requested account service, eligibility and security; allocate contract and legitimate-interest purposes precisely | Account lifecycle, unused accounts, login tokens, provider records and deletion process |
 | Participation | User votes, before/after answers, Councils, private lists, delegated decisions | Requested participation and aggregation; Article 6 and Article 9 decision outstanding | Valid consent/basis, legacy choices, withdrawal and deletion across caches and response snapshots |
 | Public source records | Author profiles, quotations, source URLs/dates, inferred statement positions | Verifiable public debate; legitimate-interest balancing plus a valid special-category condition where needed | Relevance review, accuracy, notices, corrections and objections; distinguish publicly expressed facts from new inferences |
 | Support and security | Contact messages, requests, rate-limit hashes, operational events | Support, abuse prevention, security and applicable legal obligations | Rate-limit identifiers: seven days; other log, support and incident retention requires actual settings and justification |
-| Audience measurement | Plausible page/connection data; Amplitude account-linked events if enabled and accepted | Limited audience measurement; optional product analytics requires its own choice | Deployed configuration, provider retention, no sensitive event properties and working withdrawal |
+| Audience measurement | Standard Plausible page/connection data; historical Amplitude records only | Limited audience measurement; no new Amplitude collection | Plausible configuration, provider retention, no sensitive URL/event properties; resolve historical Amplitude data |
 | Newsletters | Email, subscription choice, consent records and Substack engagement data | Subscription consent | Unsubscribe propagation, deletion and justified retention of minimal consent evidence |
 
 ## Provider verification
 
 For each active provider, retain the applicable agreement, service/configuration, processing role, locations, subprocessors, transfer mechanism where needed, access controls and retention/deletion evidence. A public vendor policy is not proof that the required account-specific arrangements are in place.
 
-Review Fly.io and the database/backup service, AppSignal, Plausible, Amplitude if retained, Cloudflare Turnstile, SendGrid, Twilio, OpenAI and Substack. Assess optional Google/X sign-in and YouTube separately where they act for their own purposes. Confirm whether Open Source Collective receives website-user data at all; do not assume it does because it is the fiscal sponsor.
+The confirmed infrastructure is Render PostgreSQL, Fly.io application hosting and Redis, and AppSignal monitoring/logs. Public agreements and the account evidence needed are:
+
+| Provider | Public terms and agreement route | Account evidence to retain privately |
+| --- | --- | --- |
+| Render | [DPA](https://render.com/dpa), incorporated in its [published terms](https://render.com/terms) | Applicable accepted agreement, customer identity, database region/plan, Recovery settings and any downloaded or independently scheduled backups |
+| Fly.io | [Compliance documents](https://fly.io/documents): the pre-signed DPA becomes active when signed by the customer | Executed copy, customer identity, deployed app/Redis regions and snapshot retention; confirm whether Redis is self-managed or a separately contracted service |
+| AppSignal | [Security and DPA signing](https://www.appsignal.com/security): sign through the account | Executed copy, organization identity, log and sample retention, archived/exported logs and parameter/session/header configuration |
+
+A separate hand-signed Render document is not automatically needed if the applicable DPA is already incorporated into the accepted contract. Public terms cannot establish who accepted an agreement or which settings this account uses. Keep only the relevant signed copies and settings evidence; redact credentials and end-user data before sharing.
+
+Check contractual data-type restrictions too. Render's terms define restricted sensitive data; its DPA does not override all service restrictions. Confirm that the applicable agreement permits the planned political-opinion data if its scope is unclear, without assuming that all Article 9 data is either permitted or prohibited by that definition.
+
+Render documents a three- or seven-day recovery window by plan and seven-day logical-export retention; downloaded copies have a separate lifecycle. Shorter periods need not be extended to meet a one-month maximum. [Render backup documentation](https://render.com/docs/postgresql-backups)
+
+Fly.io describes US processing for platform logs and volume snapshots even when the app is deployed in Europe, and residual backup retention after termination can exceed one month. Verify the applicable arrangement before promising a universal one-month erasure period. The repository's primary app region is Frankfurt; this does not prove that all processing is confined to the EU. [Fly.io security and compliance details](https://fly.io/legal/security-questionnaire/)
+
+Also review Plausible, Cloudflare Turnstile, SendGrid, Twilio, OpenAI and Substack, and arrange deletion/retention handling for historical Amplitude data. Assess optional Google/X sign-in and YouTube separately where they act for their own purposes. Confirm whether Open Source Collective receives website-user data at all; do not assume it does because it is the fiscal sponsor.
 
 Check runtime overrides of diagnostic settings, URL/token logging, telemetry queues, administrative access and restore procedures. Choose justified maximum log and backup periods, configure them in each service, test expiry and record evidence before publishing numerical promises. Ensure a restore does not silently resurrect data that should remain erased.
 
@@ -52,7 +71,7 @@ Check runtime overrides of diagnostic settings, URL/token logging, telemetry que
 4. Perform approved changes, invalidate derived data, propagate applicable requests to providers and test that removed choices cannot reappear through response rollback or a restore. Retain only justified evidence and any specifically applicable legal-hold records.
 5. Respond normally within one calendar month. If a lawful extension is needed, explain it within that first month. Record completion, any refusal/exception with reasons and complaint rights. Do not mark the request complete before the actual actions are verified.
 
-This procedure still needs an assigned operator and an end-to-end deletion/access rehearsal. The email link and download endpoint alone do not complete these obligations.
+Hector owns this procedure and monitors the mailbox. An end-to-end deletion/access rehearsal is still required. The email link and download endpoint alone do not complete these obligations.
 
 ## Public author notices and accuracy
 

@@ -17,6 +17,7 @@ defmodule YouCongressWeb.Router do
     plug(YouCongressWeb.Plugs.ContentSecurityPolicy)
     plug(:fetch_current_user)
     plug(:reject_blocked_user)
+    plug(:require_adult_confirmation)
     plug(:redirect_to_user_registration_if_email_unconfirmed)
   end
 
@@ -143,6 +144,8 @@ defmodule YouCongressWeb.Router do
 
     live("/settings", SettingsLive, :settings)
     get("/settings/account-data.json", PrivacyController, :export)
+    get("/account/age", EligibilityController, :show)
+    post("/account/age", EligibilityController, :confirm)
     live("/landing", HomeLive.Index, :index)
     get("/account-completion/phone", AccountCompletionController, :phone)
     post("/account-completion/dismiss-phone", AccountCompletionController, :dismiss_phone)

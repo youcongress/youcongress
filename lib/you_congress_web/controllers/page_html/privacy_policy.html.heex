@@ -4,7 +4,7 @@
 
   <p class="pt-6"><b>Who is responsible for your data?</b></p>
   <p>
-    Hector Perez Arenas is the data controller for YouCongress. You can contact the controller at <a
+    Hector Perez Arenas is the data controller for YouCongress, based in Madrid, Spain. You can contact the controller at <a
       href="mailto:support@youcongress.org"
       class="text-blue-600 hover:text-blue-800"
     >
@@ -15,6 +15,14 @@
     YouCongress is fiscally sponsored by Open Source Collective, Inc. Open Source Collective
     provides YouCongress with a legal and financial home as fiscal sponsor; Hector Perez Arenas is
     the controller responsible for the personal-data processing described in this policy.
+  </p>
+
+  <p class="pt-6"><b>Adults-only participation</b></p>
+  <p>
+    Account participation is currently limited to people aged 18 or over. We record when you
+    confirm this, not your date of birth or an identity document. This self-declaration is separate
+    from consent to process opinions. You can still browse public content without signing in.
+    If you believe an account belongs to a minor, contact support@youcongress.org.
   </p>
 
   <p class="pt-6"><b>What information we process and why</b></p>
@@ -32,7 +40,8 @@
       account. A direct vote is private by default. If you add an opinion/comment, the opinion and
       its associated vote become public. Council assignments, their order, and private lists remain
       private; a list is public only if you choose to publish it. We use this information to provide
-      voting, discussion, and delegation features.
+      voting, discussion, and delegation features chosen by users, not to classify users by
+      ideology or target advertising.
     </li>
     <li>
       <b>Reconsider.</b> We collect your selected before and current responses for each statement,
@@ -91,7 +100,7 @@
   <p class="pt-6"><b>Cookies and analytics</b></p>
   <p>
     We use essential cookies to operate the Site, including cookies for security, sign-in, session
-    continuity, and remembering your cookie preference. These do not require analytics consent.
+    continuity, and protection against abuse. These do not require analytics consent.
   </p>
   <p>
     We use Plausible Analytics for aggregate audience measurement. The standard Plausible service
@@ -101,15 +110,12 @@
     user-agent transiently with a daily rotating salt to calculate a daily visitor identifier, then
     discards the raw IP address. Plausible hosts its visitor data in the European Union. We use this
     limited measurement based on our legitimate interest in understanding aggregate use and
-    improving the Site. Plausible does not depend on the choice in our optional-analytics banner.
+    improving the Site.
   </p>
   <p>
-    With your permission, we also use Amplitude to understand how signed-in users interact with the
-    Site. We do not send usage events to Amplitude unless you select “Accept” in the privacy-choice
-    banner. Amplitude events may include an account identifier, event type, and limited event
-    context. You can accept, reject, or change this choice at any time by selecting “Cookie settings”
-    in the footer. Your choice is stored for up to one year. Withdrawing consent stops new Amplitude
-    events but does not make earlier processing unlawful.
+    We stopped sending product-analytics events to Amplitude on 4 December 2026 and removed its
+    consent banner. Returning browsers' old preference cookies are removed. For access to or
+    deletion of historical analytics data, contact support@youcongress.org.
   </p>
 
   <p class="pt-6"><b>Technical logs</b></p>
@@ -129,8 +135,12 @@
   </p>
   <ul class="list-disc pl-6">
     <li>
-      Fly.io hosts the Site and application infrastructure and may process connection and
+      Fly.io hosts the Site and Redis infrastructure and may process connection and
       infrastructure data, including IP addresses.
+    </li>
+    <li>
+      Render hosts our PostgreSQL database, including account, participation and public-content
+      records, and provides database recovery and backup services.
     </li>
     <li>
       AppSignal provides application performance and error monitoring. We disable automatic
@@ -144,9 +154,6 @@
         target="_blank"
         rel="noopener noreferrer"
       >data policy</a>.
-    </li>
-    <li>
-      Amplitude provides optional product analytics for signed-in users who accept analytics.
     </li>
     <li>
       Cloudflare Turnstile protects registration and contact forms from automated abuse and
@@ -198,7 +205,7 @@
 
   <p class="pt-6"><b>International data transfers</b></p>
   <p>
-    Some providers, including Amplitude, Cloudflare, Google, OpenAI, SendGrid, Substack, Twilio, X,
+    Some providers, including Fly.io, Render, Cloudflare, Google, OpenAI, SendGrid, Substack, Twilio, X,
     and YouTube, may process personal data in the United States or other countries outside the
     European Economic Area. Such transfers require an applicable legal mechanism, such as an
     adequacy decision or appropriate safeguards, which may include the European Commission's

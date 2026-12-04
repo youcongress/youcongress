@@ -16,6 +16,7 @@ defmodule YouCongress.Accounts.User do
     field :hashed_password, :string, redact: true
     field :name, :string, virtual: true
     field :email_confirmed_at, :naive_datetime
+    field :adult_confirmed_at, :naive_datetime
     field :phone_number_confirmed_at, :naive_datetime
     field :phone_verification_prompt_dismissed_at, :naive_datetime
     field :newsletter_subscription_prompt_dismissed_at, :naive_datetime
@@ -35,6 +36,7 @@ defmodule YouCongress.Accounts.User do
           password: String.t() | nil,
           hashed_password: String.t() | nil,
           email_confirmed_at: NaiveDateTime.t() | nil,
+          adult_confirmed_at: NaiveDateTime.t() | nil,
           phone_number_confirmed_at: NaiveDateTime.t() | nil,
           phone_verification_prompt_dismissed_at: NaiveDateTime.t() | nil,
           newsletter_subscription_prompt_dismissed_at: NaiveDateTime.t() | nil,
