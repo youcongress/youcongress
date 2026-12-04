@@ -80,8 +80,8 @@ defmodule YouCongressWeb.PageControllerTest do
     html = html_response(conn, 200)
 
     assert html =~ ~s(id="cookie-banner")
-    assert html =~ "we use optional analytics"
-    assert html =~ "We only do this if you accept"
+    assert html =~ "optional Amplitude product analytics"
+    assert html =~ "Plausible provides separate cookieless aggregate audience measurement"
     assert html =~ "Cookie settings"
     refute html =~ "usage events to Amplitude"
   end
@@ -90,10 +90,15 @@ defmodule YouCongressWeb.PageControllerTest do
     conn = get(conn, ~p"/privacy-policy")
     html = html_response(conn, 200)
     assert html =~ "Privacy Policy"
+    assert html =~ "Hector Perez Arenas is the data controller"
+    assert html =~ "Open Source Collective, Inc."
     assert html =~ "We do not send usage events to Amplitude unless you select"
-    assert html =~ "We use Substack Inc. to manage newsletter subscriptions"
-    assert html =~ "AI governance, AI safety, and the impact of AI on jobs"
+    assert html =~ "standard Plausible service"
+    assert html =~ "Substack Inc. manages subscriptions and delivery"
+    text = html |> Floki.parse_document!() |> Floki.text() |> String.replace(~r/\s+/, " ")
+    assert text =~ "AI governance, AI safety, and the impact of AI on jobs"
     assert html =~ ~s(href="https://substack.com/privacy")
+    assert html =~ ~s(href="mailto:support@youcongress.org")
   end
 
   test "GET /terms loads successfully", %{conn: conn} do
@@ -174,6 +179,12 @@ defmodule YouCongressWeb.PageControllerTest do
     assert html =~ ~s(href="https://www.linkedin.com/in/hectorperezarenas/")
     assert html =~ ~s(>self-funded</a>)
     assert html =~ ~s(href="/future-of-life-foundation-epistack-award")
+    assert html =~ "A direct For, Abstain, or Against vote is private by default"
+    assert html =~ "Do you contact everyone quoted or represented on YouCongress?"
+    assert html =~ "usual deadline is no later than one month"
+    assert html =~ "How can I exercise my privacy rights?"
+    assert html =~ "Does YouCongress use cookies or analytics?"
+    assert html =~ "Hector Perez Arenas is the data controller"
   end
 
   test "GET /faq explains verification badge states", %{conn: conn} do

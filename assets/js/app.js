@@ -182,7 +182,7 @@ function setupCookieBanner() {
 
   const showBanner = () => {
     banner.classList.remove("hidden")
-    banner.querySelector("[data-cookie-consent='accepted']")?.focus()
+    banner.querySelector("[data-cookie-consent='rejected']")?.focus()
   }
 
   if (!readCookie(COOKIE_CONSENT_NAME)) showBanner()

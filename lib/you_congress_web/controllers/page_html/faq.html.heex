@@ -136,6 +136,27 @@
         </dd>
       </div>
 
+      <div id="vote-privacy" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
+        <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
+          Are my votes public?
+        </dt>
+        <dd class="mt-4 lg:col-span-7 lg:mt-0">
+          <p class="text-base leading-7 text-gray-600">
+            No. A direct For, Abstain, or Against vote is private by default. It is stored with your
+            account so YouCongress can show your choice and apply it instead of a Council vote. If
+            you add and post a comment, you deliberately make that comment and its associated vote
+            public. The comment form tells you this before you post.
+          </p>
+          <p class="pt-4 text-base leading-7 text-gray-600">
+            Reconsider responses are also linked to your account but remain private; the results are
+            shown in aggregate. Your current Reconsider answers are recorded as private direct
+            votes. Before you vote or submit Reconsider answers, we ask for your explicit consent to
+            store these potentially sensitive opinions. You can clear a direct vote or remove your
+            Reconsider response.
+          </p>
+        </dd>
+      </div>
+
       <div id="delegation" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
         <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
           What is My Council?
@@ -248,6 +269,35 @@
         </dd>
       </div>
 
+      <div id="author-notice" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
+        <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
+          Do you contact everyone quoted or represented on YouCongress?
+        </dt>
+        <dd class="mt-4 lg:col-span-7 lg:mt-0">
+          <p class="text-base leading-7 text-gray-600">
+            Not automatically. When the GDPR requires an individual notice because information came
+            from another source, the usual deadline is no later than one month, the first direct
+            communication, or the first disclosure to someone else, whichever applies first.
+            Exceptions can apply, including where the person already has the information or where
+            individual notice is impossible or would involve disproportionate effort.
+          </p>
+          <p class="pt-4 text-base leading-7 text-gray-600">
+            A source being public does not by itself remove the notice requirement. We assess and
+            document whether an exception applies, provide a prominent public notice in our <.link
+              href={~p"/privacy-policy"}
+              class="underline"
+            >Privacy Policy</.link>, and use
+            reasonable safeguards. Where we have reliable contact information and direct notice is
+            required and reasonable, we may contact the person with a link to that notice. Anyone
+            represented can contact
+            <.link href="mailto:support@youcongress.org" class="underline">
+              support@youcongress.org
+            </.link>
+            without waiting to hear from us.
+          </p>
+        </dd>
+      </div>
+
       <div id="verify-quotes" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
         <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
           How are quotes verified? How can I help verify?
@@ -304,7 +354,8 @@
         </dt>
         <dd class="mt-4 lg:col-span-7 lg:mt-0">
           <p class="text-base leading-7 text-gray-600">
-            If you find any quotes or content incorrectly attributed to you, or you want to change/delete content, please
+            If you find a profile, quote, inferred position, or other content incorrectly attributed
+            to you, or you want it corrected, contextualised, restricted, or removed, please
             <%= if YouCongress.FeatureFlags.enabled?(:log_in_with_x) do %>
               <.link href="/auth/x" class="underline">sign in with X</.link>
               so you can do it directly or
@@ -314,6 +365,56 @@
               support@youcongress.org
             </.link>
             and we'll address it promptly.
+          </p>
+        </dd>
+      </div>
+
+      <div id="privacy-rights" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
+        <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
+          How can I exercise my privacy rights?
+        </dt>
+        <dd class="mt-4 lg:col-span-7 lg:mt-0">
+          <p class="text-base leading-7 text-gray-600">
+            Email
+            <.link href="mailto:support@youcongress.org" class="underline">
+              support@youcongress.org
+            </.link>
+            to request access, correction, erasure, restriction, portability, or to object to
+            processing or withdraw consent. Please identify the account, profile, quote, or other
+            information concerned. We may ask for only the information needed to confirm your
+            identity. We normally respond within one month; if the GDPR permits more time for a
+            complex or numerous request, we will tell you within that first month.
+          </p>
+          <p class="pt-4 text-base leading-7 text-gray-600">
+            Hector Perez Arenas is the data controller. YouCongress is fiscally sponsored by Open
+            Source Collective, Inc. For the full description of purposes, legal bases, providers,
+            retention, transfers, and complaint rights, read our <.link
+              href={~p"/privacy-policy"}
+              class="underline"
+            >Privacy Policy</.link>.
+          </p>
+        </dd>
+      </div>
+
+      <div id="analytics" class="pt-8 lg:grid lg:grid-cols-12 lg:gap-8">
+        <dt class="text-base font-semibold leading-7 text-gray-900 lg:col-span-5">
+          Does YouCongress use cookies or analytics?
+        </dt>
+        <dd class="mt-4 lg:col-span-7 lg:mt-0">
+          <p class="text-base leading-7 text-gray-600">
+            Essential cookies keep sign-in, security, sessions, and your privacy choice working. We
+            also use standard Plausible Analytics for limited aggregate audience measurement.
+            Plausible does not use cookies, local storage, or persistent cross-site identifiers and
+            does not store raw IP addresses.
+          </p>
+          <p class="pt-4 text-base leading-7 text-gray-600">
+            For signed-in accounts, Amplitude product analytics is optional and starts only if you
+            select Accept. Accept and Reject are equally available, and you can change the choice
+            later through Cookie settings in the footer. The choice applies to Amplitude, not to the
+            separate cookieless Plausible measurement. Details are in our <.link
+              href={~p"/privacy-policy"}
+              class="underline"
+            >Privacy Policy</.link>.
           </p>
         </dd>
       </div>
@@ -339,6 +440,10 @@
               href={~p"/about#about-people"}
               class="underline"
             >About page</.link>.
+          </p>
+          <p class="text-base leading-7 text-gray-600 pt-2">
+            Hector Perez Arenas is the data controller for YouCongress. Open Source Collective, Inc.
+            is YouCongress's fiscal sponsor.
           </p>
         </dd>
       </div>

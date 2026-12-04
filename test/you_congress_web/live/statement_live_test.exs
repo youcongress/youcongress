@@ -627,6 +627,8 @@ defmodule YouCongressWeb.StatementLiveTest do
       assert has_element?(show_live, "button#cast-vote-abstain", "Abstain")
       assert has_element?(show_live, "button#cast-vote-against", "Against")
       assert has_element?(show_live, "#comment-form")
+      assert html =~ "you explicitly consent to YouCongress storing this vote"
+      assert html =~ "Posting makes your comment and associated vote public"
 
       show_live
       |> form("#comment-form", comment: "first comment on an empty statement")

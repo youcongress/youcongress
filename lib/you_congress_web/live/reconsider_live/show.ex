@@ -1285,7 +1285,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </button>
 
           <p class="text-center text-xs text-gray-500">
-            Only authenticated, completed responses are included in the results.
+            Your individual responses are private; results are shown in aggregate. By submitting,
+            you explicitly consent to YouCongress storing your responses with your account and
+            recording your current answers as private votes. You can remove them at any time. See
+            our <.link href={~p"/privacy-policy"} class="underline">Privacy Policy</.link>. Only
+            authenticated, completed responses are included in the results.
           </p>
         </form>
       <% end %>
