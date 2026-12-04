@@ -6,12 +6,12 @@ The technical controls below are part of remediation, not a completed GDPR sign-
 
 ## Implemented controls
 
-- Council evaluation and discovery exclude votes without public comments or sources. Migration `20261204120000` invalidates old decisions and queues rebuilding. The deployment of commit `448e8097` succeeded; production exposure and completion of the queued rebuild still need checking.
+- Council evaluation and discovery exclude votes without public comments or sources. Migration `20261204120000` invalidates old decisions and queues rebuilding. The deployment of commit `448e8097` succeeded. Hector reports that the earlier issue exposed no data; this is a controller report, not an independent production audit. Completion of the queued rebuild has not been independently verified.
 - Private Reconsider submissions do not change existing public votes or comments. Response removal leaves those public records unchanged.
 - YouTube players load only on request and can be unloaded. This does not control Google's subsequent processing or remove data it has already received.
 - Phoenix filters parameter values. AppSignal configuration disables automatic form parameters, sessions and request headers. OAuth callbacks no longer log state values or raw provider errors. This is not a guarantee that every exception, URL, infrastructure log or provider record is free of personal data.
 - Settings offers an authenticated, non-cacheable account-data JSON download. It excludes credentials and other accounts' private records. It is not a complete subject-access response: provider records, support correspondence, verification activity and other applicable records must also be assessed.
-- Amplitude delivery and enqueueing are retired, including old queued events. Its banner is removed and old preference cookies are expired. Historical data held by Amplitude still requires an account-level deletion/retention check.
+- Amplitude delivery and enqueueing are retired, including old queued events. Its banner is removed and old preference cookies are expired. Hector reports requesting deletion of the organization and all its data; completion and any residual retention still need confirmation.
 - Account participation requires a one-time 18-or-over self-declaration, checked for browser/LiveView access and API keys. Pending actions are not applied before age and email confirmation. The record is a timestamp, not a birth date or identity check; it is not special-category consent. Existing choices have not been quarantined or deleted.
 - Newsletter consent records, seven-day rate-limit pruning and 24-hour pending-action expiry already exist. Verify the production jobs and provider settings separately.
 
@@ -61,6 +61,14 @@ Fly.io describes US processing for platform logs and volume snapshots even when 
 
 Also review Plausible, Cloudflare Turnstile, SendGrid, Twilio, OpenAI and Substack, and arrange deletion/retention handling for historical Amplitude data. Assess optional Google/X sign-in and YouTube separately where they act for their own purposes. Confirm whether Open Source Collective receives website-user data at all; do not assume it does because it is the fiscal sponsor.
 
+### Amplitude deletion status
+
+On 2026-12-04, Hector reported that he had requested deletion of the YouCongress Amplitude organization and all its data. He expects the request to enter the Monday, 2026-12-07 batch. Status: requested, awaiting provider completion confirmation; no completion email or account-level deletion evidence has been reviewed here.
+
+Amplitude's published process schedules organization-deletion requests for the first Monday of each month, or the following Tuesday if that Monday is a holiday. It states that full deletion can take up to two weeks after the request is actioned. The expected batch date is therefore not a confirmed erasure date. Keep the request and completion confirmation privately, clarify any residual backup retention, and check for separately retained exports or downstream copies before closing this item. [Amplitude organization-deletion guidance](https://gethelp.amplitude.com/hc/en-us/articles/26882021851163-FAQ-Organization-Account-GDPR-Deletion)
+
+### Retention verification
+
 Check runtime overrides of diagnostic settings, URL/token logging, telemetry queues, administrative access and restore procedures. Choose justified maximum log and backup periods, configure them in each service, test expiry and record evidence before publishing numerical promises. Ensure a restore does not silently resurrect data that should remain erased.
 
 ## Rights request procedure
@@ -83,11 +91,26 @@ Assess disproportionate effort against the effects on the people concerned, incl
 
 An individual notice can be short: identify YouCongress and the controller, explain why the person's public statements are represented and where they came from, link the full policy, and give the rights contact. Do not bundle this required information with marketing or send notices before the legal basis and policy are settled.
 
+### Author-contact effort: preliminary assessment
+
+Hector reports that YouCongress holds quotations from many authors and that usable ways to contact them are often difficult to find. Locating and checking contact routes individually across that collection would require substantial effort. A publicly accessible social-media post does not necessarily provide a usable email address or messaging route. This records the controller's operational account; it is not a measured author count, contact audit or completed exemption decision.
+
+These circumstances support assessing the impossibility/disproportionate-effort exception in Article 14(5)(b), particularly for authors without a readily usable contact route. They do not establish a blanket exception for every quoted author. The assessment must balance contact effort against the effects on authors, including misattribution, sensitive political-opinion data and inferred positions. A public post does not by itself waive notice or authorize every subsequent use. [GDPR, Article 14(5)(b) and recital 62](https://eur-lex.europa.eu/eli/reg/2016/679/)
+
+To reach a proportionate, documented decision:
+
+- Define the affected author group. Record an approximate count and a limited representative check of contact availability and time needed to locate and verify a route, rather than inventing estimates or assuming nobody is reachable. Keep identifiable examples privately.
+- Distinguish readily reachable authors from those without a usable route. Give individual notice where required and feasible; do not rely on the collection's overall size to skip easy notifications.
+- For any group covered by a justified exception, make the full author privacy information publicly accessible, explain sources and uses, retain source links and accurate attribution, distinguish inference from direct quotations, and provide effective correction, objection and erasure-request handling through support@youcongress.org.
+- Record Hector's decision, reasons and safeguards. Reassess when contact availability, processing purposes, inference features or risks materially change, or an author raises a relevant concern.
+
+Current conclusion: the reported scale and contact difficulties justify assessing this exception, but the available evidence does not yet establish its scope. Neither this note nor an FAQ entry alone replaces required individual notice. An exception to notice would not remove the need for a lawful basis and an applicable special-category condition.
+
 ## Impact assessment and incident response
 
 Screening identifies potentially sensitive opinions, automated position inference, indirect collection and a demonstrated privacy-boundary defect. Complete an impact assessment covering necessity, proportionality, the actual audience/scale, vulnerable people, inference accuracy, unauthorised disclosure, reidentification from small or changing aggregates, retention and provider access. Assess whether a DPO is required from the actual activities and scale. Do not mark the assessment approved until remaining high risks have been addressed; unresolved high residual risk may require supervisory-authority consultation. [AEPD impact-assessment criteria](https://www.aepd.es/documento/listas-dpia-es-35-4.pdf)
 
-For the Council issue, privately establish the affected deployment period, potential data subjects, actual disclosures where determinable, timestamp of awareness, containment and cache-rebuild completion. Preserve relevant evidence securely and minimise access. A successful deployment is not proof that nobody was affected.
+For the Council issue, Hector confirmed on 2026-12-04 that nothing was exposed. On that reported basis, treat it as a corrected vulnerability rather than a known disclosure incident. Retain a short private note explaining how that conclusion was reached and the fix/rebuild checks. A vulnerability alone does not require breach notification; reassess if evidence of unauthorized access, disclosure, alteration, loss or other personal-data compromise emerges. This record does not claim an independent production investigation.
 
 Document any personal-data breach and assess its risks promptly. Notify the authority within 72 hours of awareness when required, unless the breach is unlikely to create risk; communicate to affected people without undue delay where likely high risk requires it. Record the reasons for any non-notification. Do not wait for a perfect investigation before assessing the deadline. No incident notification or outreach has been sent by this remediation work. [EDPB breach guidance](https://www.edpb.europa.eu/sme/assess-the-risks/data-breaches_en)
 
