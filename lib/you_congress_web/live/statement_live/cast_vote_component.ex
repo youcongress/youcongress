@@ -48,11 +48,6 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
         myself={@myself}
         class="text-xs md:hidden"
       />
-      <p class="mt-2 max-w-md text-xs leading-5 text-gray-500">
-        Your vote is private unless you add a public comment. By choosing For, Abstain, or Against,
-        you explicitly consent to YouCongress storing this vote with your account. You can clear it
-        at any time. See our <.link href={~p"/privacy-policy"} class="underline">Privacy Policy</.link>.
-      </p>
       <%= if @display_results do %>
         <ResultsComponent.horizontal_bar
           id={"#{@id}-results"}

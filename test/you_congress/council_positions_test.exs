@@ -67,11 +67,12 @@ defmodule YouCongress.CouncilPositionsTest do
       expected ++
         [
           {self_cast.author_id, "self_cast", :for},
-          {twin.author_id, "unverified", nil},
-          {no_opinion.author_id, "unverified", nil}
+          {twin.author_id, "unverified", nil}
         ]
 
-    ids = Enum.map(expected, &elem(&1, 0)) ++ [delegated.author_id, missing.id]
+    ids =
+      Enum.map(expected, &elem(&1, 0)) ++ [no_opinion.author_id, delegated.author_id, missing.id]
+
     positions = Councils.positions(ids, statement.id)
 
     for {id, status, answer} <- expected do
@@ -81,6 +82,7 @@ defmodule YouCongress.CouncilPositionsTest do
     end
 
     refute Map.has_key?(positions, delegated.author_id)
+    refute Map.has_key?(positions, no_opinion.author_id)
     refute Map.has_key?(positions, missing.id)
     assert Councils.positions([], statement.id) == %{}
   end

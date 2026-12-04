@@ -104,7 +104,7 @@ defmodule YouCongressWeb.CouncilOnboardingTest do
     [first, second | remaining] = people
     statement = YouCongress.StatementsFixtures.statement_fixture()
 
-    YouCongress.VotesFixtures.vote_fixture(%{
+    YouCongress.VotesFixtures.public_vote_fixture(%{
       author_id: first.id,
       statement_id: statement.id,
       answer: :for

@@ -605,14 +605,14 @@ defmodule YouCongress.AuthorsTest do
       deleguee = author_fixture()
       statement = statement_fixture()
 
-      vote_fixture(%{
+      public_vote_fixture(%{
         author_id: survivor.id,
         statement_id: statement.id,
         answer: :for,
         direct: true
       })
 
-      vote_fixture(%{
+      public_vote_fixture(%{
         author_id: duplicate.id,
         statement_id: statement.id,
         answer: :against,
@@ -627,7 +627,8 @@ defmodule YouCongress.AuthorsTest do
       assert {:ok, %{author: merged_author}} = Authors.merge_authors(survivor.id, duplicate.id)
 
       refreshed_vote = Votes.get_by(%{author_id: deleguee.id, statement_id: statement.id})
-      assert refreshed_vote.answer == :for
+      # When both records have public comments, the duplicate's comment wins the merge.
+      assert refreshed_vote.answer == :against
       assert refreshed_vote.direct == false
       assert Repo.get_by(Delegation, deleguee_id: deleguee.id, delegate_id: merged_author.id)
       refute Repo.get(Author, duplicate.id)

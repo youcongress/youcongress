@@ -147,7 +147,7 @@ defmodule YouCongress.TrustNetworkTest do
     assert {:error, :forbidden} =
              TrustNetwork.create_community_statement(user_fixture(), hall.id, "Unauthorized")
 
-    YouCongress.VotesFixtures.vote_fixture(%{
+    YouCongress.VotesFixtures.public_vote_fixture(%{
       author_id: expert.id,
       statement_id: statement.id,
       answer: :for

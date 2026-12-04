@@ -31,6 +31,25 @@ defmodule YouCongress.VotesFixtures do
     vote
   end
 
+  @doc "Generate a self-cast vote made public by its author's comment."
+  def public_vote_fixture(attrs \\ %{}) do
+    author_id = attrs[:author_id] || author_fixture().id
+    statement_id = attrs[:statement_id] || statement_fixture().id
+
+    opinion =
+      opinion_fixture(%{
+        author_id: author_id,
+        statement_id: statement_id,
+        source_url: nil,
+        twin: false
+      })
+
+    attrs
+    |> Enum.into(%{author_id: author_id, statement_id: statement_id, origin: "self_cast"})
+    |> Map.put(:opinion_id, opinion.id)
+    |> vote_fixture()
+  end
+
   @doc """
   Create enough opinion-votes for a statement to meet the 20+ quotes threshold
   required by the home page feed queries.

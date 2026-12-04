@@ -142,6 +142,7 @@ defmodule YouCongress.Councils.Discovery do
           join: v in Vote,
           on: v.statement_id == s.id,
           where: v.author_id in ^ids and v.direct,
+          where: not is_nil(v.opinion_id),
           group_by: s.id,
           order_by: [desc: count(v.id), desc: s.id],
           limit: 20,

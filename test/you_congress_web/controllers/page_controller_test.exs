@@ -80,8 +80,8 @@ defmodule YouCongressWeb.PageControllerTest do
     html = html_response(conn, 200)
 
     assert html =~ ~s(id="cookie-banner")
-    assert html =~ "optional Amplitude product analytics"
-    assert html =~ "Plausible provides separate cookieless aggregate audience measurement"
+    assert html =~ "Allow optional usage analytics with Amplitude"
+    refute html =~ "Plausible provides separate cookieless aggregate audience measurement"
     assert html =~ "Cookie settings"
     refute html =~ "usage events to Amplitude"
   end

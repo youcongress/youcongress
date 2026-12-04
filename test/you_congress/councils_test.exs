@@ -11,8 +11,8 @@ defmodule YouCongress.CouncilsTest do
     first = author_fixture()
     second = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: first.id, statement_id: statement.id, answer: :against})
-    vote_fixture(%{author_id: second.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: first.id, statement_id: statement.id, answer: :against})
+    public_vote_fixture(%{author_id: second.id, statement_id: statement.id, answer: :for})
     {:ok, _} = Councils.add_member(user, first.id)
     {:ok, council} = Councils.add_member(user, second.id)
 
@@ -48,9 +48,9 @@ defmodule YouCongress.CouncilsTest do
     user = user_fixture()
     voters = for _ <- 1..6, do: author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: hd(voters).id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: hd(voters).id, statement_id: statement.id, answer: :for})
 
-    vote_fixture(%{
+    public_vote_fixture(%{
       author_id: Enum.at(voters, 1).id,
       statement_id: statement.id,
       answer: :abstain
@@ -84,7 +84,7 @@ defmodule YouCongress.CouncilsTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id})
     {:ok, council} = Councils.add_member(user, person.id)
     attrs = Councils.editable(council)
 
@@ -102,7 +102,7 @@ defmodule YouCongress.CouncilsTest do
     b = user_fixture()
     expert = author_fixture()
     s = statement_fixture()
-    vote_fixture(%{author_id: expert.id, statement_id: s.id})
+    public_vote_fixture(%{author_id: expert.id, statement_id: s.id})
     {:ok, _} = Councils.add_member(b, expert.id)
     {:ok, _} = Councils.add_member(a, b.author_id)
     assert Councils.explain(a.author_id, s.id).answer == nil
@@ -120,5 +120,22 @@ defmodule YouCongress.CouncilsTest do
              })
 
     assert TrustRankings.ranking("general").participants == 0
+  end
+
+  test "private votes are excluded from Council decisions, traces, and delegated projections" do
+    owner = user_fixture()
+    viewer = user_fixture()
+    statement = statement_fixture()
+    vote_fixture(%{author_id: owner.author_id, statement_id: statement.id, answer: :against})
+    {:ok, _} = Councils.add_member(viewer, owner.author_id)
+
+    assert Councils.positions([owner.author_id], statement.id) == %{}
+    explanation = Councils.explain(viewer.author_id, statement.id)
+    assert is_nil(explanation.answer)
+    refute Jason.encode!(explanation) =~ "recorded_answer"
+    assert is_nil(Votes.get_by(author_id: viewer.author_id, statement_id: statement.id))
+
+    # Privacy must not stop the owner using their own direct vote.
+    assert Councils.explain(owner.author_id, statement.id).effective == :against
   end
 end

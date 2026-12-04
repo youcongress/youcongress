@@ -17,8 +17,14 @@ defmodule YouCongress.CouncilRefreshTest do
     replacement = author_fixture()
     statement = statement_fixture()
     direct_statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
-    vote_fixture(%{author_id: replacement.id, statement_id: statement.id, answer: :against})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+
+    public_vote_fixture(%{
+      author_id: replacement.id,
+      statement_id: statement.id,
+      answer: :against
+    })
+
     {:ok, council} = Councils.add_member(user, person.id)
     source_id = List.last(council.lists).people_list_id
 
@@ -110,8 +116,14 @@ defmodule YouCongress.CouncilRefreshTest do
     person = author_fixture()
     replacement = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
-    vote_fixture(%{author_id: replacement.id, statement_id: statement.id, answer: :against})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+
+    public_vote_fixture(%{
+      author_id: replacement.id,
+      statement_id: statement.id,
+      answer: :against
+    })
+
     {:ok, council} = Councils.add_member(user, person.id)
     list = List.last(council.lists)
 
@@ -175,7 +187,7 @@ defmodule YouCongress.CouncilRefreshTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
     {:ok, council} = Councils.add_member(user, person.id)
     vote = backdate_council_vote(user, statement)
 
@@ -203,7 +215,10 @@ defmodule YouCongress.CouncilRefreshTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    source = vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+
+    source =
+      public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+
     {:ok, _} = Councils.add_member(user, person.id)
     vote = backdate_council_vote(user, statement)
 
@@ -244,7 +259,7 @@ defmodule YouCongress.CouncilRefreshTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
     {:ok, council} = Councils.add_member(user, person.id)
     vote = backdate_council_vote(user, statement)
     attrs = Councils.editable(council)
@@ -263,7 +278,7 @@ defmodule YouCongress.CouncilRefreshTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
     {:ok, council} = Councils.add_member(user, person.id)
     delegated = Votes.get_by(author_id: user.author_id, statement_id: statement.id)
     assert {:ok, _} = Votes.update_vote(delegated, %{direct: true, answer: :against})
@@ -281,7 +296,7 @@ defmodule YouCongress.CouncilRefreshTest do
     user = user_fixture()
     person = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
     {:ok, _} = Councils.add_member(user, person.id)
     key = {__MODULE__, make_ref()}
     Process.put(key, [])

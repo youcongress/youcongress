@@ -405,6 +405,9 @@ defmodule YouCongress.Councils do
           left_join: relation in OpinionStatement,
           on: relation.opinion_id == v.opinion_id and relation.statement_id == v.statement_id,
           where: v.author_id in ^ids and v.statement_id == ^statement_id and v.direct,
+          # A bare direct vote is private, including when someone follows its author.
+          # Filtering before evaluation also prevents disclosure through a one-person Council.
+          where: not is_nil(v.opinion_id),
           preload: [:author, :opinion],
           select: {v, relation.verification_status}
       )

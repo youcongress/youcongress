@@ -69,11 +69,20 @@ defmodule YouCongress.CouncilDiscoveryTest do
   test "Trust positions separate abstentions and missing evidence" do
     people = for _ <- 1..4, do: author_fixture()
     s = statement_fixture()
-    vote_fixture(%{author_id: Enum.at(people, 0).id, statement_id: s.id, answer: :for})
-    vote_fixture(%{author_id: Enum.at(people, 1).id, statement_id: s.id, answer: :against})
-    vote_fixture(%{author_id: Enum.at(people, 2).id, statement_id: s.id, answer: :abstain})
+    public_vote_fixture(%{author_id: Enum.at(people, 0).id, statement_id: s.id, answer: :for})
+    public_vote_fixture(%{author_id: Enum.at(people, 1).id, statement_id: s.id, answer: :against})
+    public_vote_fixture(%{author_id: Enum.at(people, 2).id, statement_id: s.id, answer: :abstain})
 
     assert %{total: 4, for: 1, against: 1, abstain: 1, missing: 1} =
              Discovery.statement_summary(s.id, Enum.map(people, & &1.id))
+  end
+
+  test "private votes do not reveal which statements someone voted on in discovery" do
+    person = author_fixture()
+    statement = statement_fixture()
+    vote_fixture(%{author_id: person.id, statement_id: statement.id})
+
+    assert Discovery.statements([person.id]) == []
+    assert %{for: 0, missing: 1} = Discovery.statement_summary(statement.id, [person.id])
   end
 end

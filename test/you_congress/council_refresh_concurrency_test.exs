@@ -34,9 +34,16 @@ defmodule YouCongress.CouncilRefreshConcurrencyTest do
           fallback: true
         })
 
+        opinion =
+          Repo.insert!(%YouCongress.Opinions.Opinion{
+            author_id: person.id,
+            content: "My public position"
+          })
+
         Repo.insert!(%Vote{
           author_id: person.id,
           statement_id: statement.id,
+          opinion_id: opinion.id,
           direct: true,
           origin: "self_cast",
           answer: :for

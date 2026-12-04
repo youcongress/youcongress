@@ -485,13 +485,12 @@ defmodule YouCongress.VotesTest do
           direct: true
         })
 
-      assert {:ok, %Vote{}} =
-               Votes.create_vote(%{
-                 author_id: delegate.id,
-                 statement_id: statement.id,
-                 answer: :against,
-                 direct: true
-               })
+      public_vote_fixture(%{
+        author_id: delegate.id,
+        statement_id: statement.id,
+        answer: :against,
+        direct: true
+      })
 
       assert {:ok, %Vote{}} = Votes.delete_vote(direct_vote)
 

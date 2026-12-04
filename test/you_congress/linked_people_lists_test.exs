@@ -58,8 +58,8 @@ defmodule YouCongress.LinkedPeopleListsTest do
     yes = author_fixture()
     no = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: yes.id, statement_id: statement.id, answer: :for})
-    vote_fixture(%{author_id: no.id, statement_id: statement.id, answer: :against})
+    public_vote_fixture(%{author_id: yes.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: no.id, statement_id: statement.id, answer: :against})
 
     {:ok, source} =
       PeopleLists.create(owner, %{
@@ -167,8 +167,8 @@ defmodule YouCongress.LinkedPeopleListsTest do
     yes = author_fixture()
     no = author_fixture()
     statement = statement_fixture()
-    vote_fixture(%{author_id: yes.id, statement_id: statement.id, answer: :for})
-    vote_fixture(%{author_id: no.id, statement_id: statement.id, answer: :against})
+    public_vote_fixture(%{author_id: yes.id, statement_id: statement.id, answer: :for})
+    public_vote_fixture(%{author_id: no.id, statement_id: statement.id, answer: :against})
 
     {:ok, source} =
       PeopleLists.create(owner, %{

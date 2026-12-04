@@ -18,7 +18,12 @@ defmodule YouCongressWeb.CouncilStatementTest do
         person = author_fixture()
 
         if answer,
-          do: vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: answer})
+          do:
+            public_vote_fixture(%{
+              author_id: person.id,
+              statement_id: statement.id,
+              answer: answer
+            })
 
         {:ok, _} = Councils.add_member(user, person.id)
         {person, answer}
@@ -75,7 +80,7 @@ defmodule YouCongressWeb.CouncilStatementTest do
 
     for answer <- [:for, :against] do
       person = author_fixture()
-      vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: answer})
+      public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: answer})
       {:ok, _} = Councils.add_member(user, person.id)
     end
 
@@ -104,7 +109,7 @@ defmodule YouCongressWeb.CouncilStatementTest do
       {:ok, _} = Councils.add_member(user, person.id)
 
       if @majority? do
-        vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
+        public_vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :for})
       end
 
       {:ok, _} =
@@ -154,5 +159,18 @@ defmodule YouCongressWeb.CouncilStatementTest do
     assert has_element?(guest, "#cast-vote-for")
     {:ok, member, _} = live(log_in_user(conn, user_fixture()), "/p/#{statement.slug}")
     refute has_element?(member, "#statement-council")
+  end
+
+  test "following someone does not disclose their private vote in the breakdown", %{conn: conn} do
+    viewer = user_fixture()
+    person = author_fixture()
+    statement = statement_fixture()
+    vote_fixture(%{author_id: person.id, statement_id: statement.id, answer: :against})
+    {:ok, _} = Councils.add_member(viewer, person.id)
+
+    {:ok, view, _} = live(log_in_user(conn, viewer), "/p/#{statement.slug}")
+    assert has_element?(view, "#statement-council h4", "No position (1)")
+    refute has_element?(view, "#statement-council h4", "Against (1)")
+    refute has_element?(view, "#statement-vote-controls", "via your Council")
   end
 end
