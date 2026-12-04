@@ -458,7 +458,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
            )
   end
 
-  test "loads YouTube only on request and allows the player to be unloaded",
+  test "requests YouTube playback only after Play video and allows the player to be unloaded",
        %{
          conn: conn
        } = context do
@@ -479,19 +479,27 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     refute has_element?(view, "iframe")
     refute html =~ "https://www.youtube-nocookie.com/embed/"
-    assert has_element?(view, "#load-reconsider-video", "Load YouTube video")
+    assert has_element?(view, "#load-reconsider-video", "Play video")
+
+    assert has_element?(
+             view,
+             "#reconsider-video-privacy a[href='/privacy-policy#youtube-videos']"
+           )
+
     view |> element("#load-reconsider-video") |> render_click()
 
     assert has_element?(
              view,
-             "#reconsider-youtube-video[src='https://www.youtube-nocookie.com/embed/RIJJB5B2lHU']"
+             "#reconsider-youtube-video[src='https://www.youtube-nocookie.com/embed/RIJJB5B2lHU?autoplay=1'][allow*='autoplay']"
            )
 
     assert has_element?(view, ".mx-auto.max-w-xl #reconsider-youtube-video")
+    refute has_element?(view, "#load-reconsider-video")
     refute html =~ "Open the original video"
     view |> element("#unload-reconsider-video") |> render_click()
     refute has_element?(view, "iframe")
-    assert has_element?(view, "#load-reconsider-video")
+    assert has_element?(view, "#load-reconsider-video", "Play video")
+    refute render(view) =~ "https://www.youtube-nocookie.com/embed/"
   end
 
   test "keeps the original link for non-YouTube videos", %{conn: conn} = context do

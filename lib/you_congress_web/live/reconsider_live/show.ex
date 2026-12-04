@@ -690,9 +690,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               :if={@load_video}
               id="reconsider-youtube-video"
               class="h-full w-full"
-              src={embed_url}
+              src={embed_url <> "?autoplay=1"}
               title={"YouTube video: #{@reconsideration.title}"}
-              loading="lazy"
               referrerpolicy="strict-origin-when-cross-origin"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowfullscreen
@@ -702,12 +701,21 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 id="load-reconsider-video"
                 type="button"
                 phx-click="load-video"
+                aria-describedby="reconsider-video-privacy"
                 class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500"
               >
-                Load YouTube video
+                Play video
               </button>
-              <p class="max-w-sm text-sm text-gray-600">
-                Loading connects to YouTube and shares your IP address and browser information.
+              <p id="reconsider-video-privacy" class="max-w-sm text-sm text-gray-600">
+                Playing shares your IP address and browser data with YouTube.
+                <.link
+                  href={~p"/privacy-policy#youtube-videos"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-indigo-700 underline"
+                >
+                  Privacy details
+                </.link>
               </p>
               <.link
                 href={@reconsideration.content_url}
