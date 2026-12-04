@@ -38,7 +38,7 @@ defmodule YouCongress.AccountsFixtures do
       |> valid_user_attributes()
       |> YouCongress.Accounts.x_register_user(author_attrs)
 
-    user = maybe_confirm_adult(user, attrs)
+    user = user |> maybe_confirm_adult(attrs) |> maybe_enable_voting(attrs)
 
     if confirm_email_and_phone_number? do
       {:ok, user} = YouCongress.Accounts.confirm_user_email(user)
@@ -81,7 +81,7 @@ defmodule YouCongress.AccountsFixtures do
     {:ok, %{user: user}} =
       YouCongress.Accounts.google_register_user(user_attrs, author_attrs)
 
-    user = maybe_confirm_adult(user, attrs)
+    user = user |> maybe_confirm_adult(attrs) |> maybe_enable_voting(attrs)
 
     if confirm_email_and_phone_number? do
       {:ok, user} = YouCongress.Accounts.confirm_user_email(user)
@@ -97,6 +97,21 @@ defmodule YouCongress.AccountsFixtures do
     if Map.get(attrs, :adult_confirmed_at, Map.get(attrs, "adult_confirmed_at", true)) do
       {:ok, user} = YouCongress.Accounts.confirm_adult_eligibility(user, true)
       user
+    else
+      user
+    end
+  end
+
+  # Ordinary fixtures represent established participants; fresh-consent tests
+  # explicitly request voting_consented_at: nil. Production has no backfill.
+  defp maybe_enable_voting(user, attrs) do
+    if Map.get(attrs, :voting_consented_at, Map.get(attrs, "voting_consented_at", true)) do
+      user
+      |> Ecto.Changeset.change(
+        voting_consented_at: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second),
+        voting_consent_version: YouCongress.Privacy.VotingConsent.version()
+      )
+      |> YouCongress.Repo.update!()
     else
       user
     end

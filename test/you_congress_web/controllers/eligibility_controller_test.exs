@@ -28,6 +28,31 @@ defmodule YouCongressWeb.EligibilityControllerTest do
     refute Accounts.adult_confirmed?(Repo.reload!(user))
   end
 
+  test "age confirmation hides optional phone and newsletter prompts, including errors", %{
+    conn: conn
+  } do
+    for phone_confirmed? <- [false, true] do
+      user = user_fixture(%{adult_confirmed_at: nil, voting_consented_at: nil}, nil, false)
+      {:ok, user} = Accounts.confirm_user_email(user)
+      user = if phone_confirmed?, do: elem(Accounts.confirm_user_phone(user), 1), else: user
+
+      assert Accounts.account_completion_prompt(user) ==
+               if(phone_confirmed?, do: :newsletter, else: :phone)
+
+      conn = log_in_user(conn, user)
+
+      for html <- [
+            conn |> get(~p"/account/age") |> html_response(200),
+            conn |> post(~p"/account/age", %{"adult" => "false"}) |> html_response(422)
+          ] do
+        assert html =~ "adult-confirmation"
+        refute html =~ "account-completion-banner"
+        refute html =~ "Verify your phone"
+        refute html =~ "Get YouCongress updates"
+      end
+    end
+  end
+
   test "acceptance belongs only to the authenticated user and is idempotent", %{conn: conn} do
     user = user_fixture(%{adult_confirmed_at: nil})
     other = user_fixture(%{adult_confirmed_at: nil})

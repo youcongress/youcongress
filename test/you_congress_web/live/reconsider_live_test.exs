@@ -43,7 +43,8 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     }
   end
 
-  test "a guest selects everything before being asked to authenticate", %{conn: conn} = context do
+  test "a guest cannot submit responses before authentication and consent",
+       %{conn: conn} = context do
     {:ok, view, html} = live(conn, reconsideration_path(context))
 
     assert html =~ "Rethinking city streets"
@@ -62,12 +63,12 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     }
 
     html = render_submit(view, "submit", params)
-    assert html =~ "Sign in to record your response"
+    assert html =~ "No vote has been recorded."
     assert html =~ "Log in with Google"
-    assert html =~ "Sign up with email/password"
+    assert html =~ "Create an account"
     assert html =~ ~s(href="/sign_up?)
-    assert html =~ URI.encode_www_form(reconsideration_path(context))
-    refute html =~ "Log in with email/password"
+    assert html =~ URI.encode_www_form(URI.encode_www_form(reconsideration_path(context)))
+    refute html =~ "pending_actions="
     refute html =~ "Community result"
   end
 
@@ -92,7 +93,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
       twin: true
     })
 
-    {:ok, view, _html} = live(conn, reconsideration_path(context))
+    {:ok, view, _html} = live(log_in_user(conn, user_fixture()), reconsideration_path(context))
 
     checkbox_id = "suggested-delegate-#{context.delegate.id}"
 
@@ -231,7 +232,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#new-reconsider-person", "Can’t find someone? Add them")
   end
 
-  test "a guest can stage a new person without creating it before authentication",
+  test "a guest cannot stage a new person before authentication and consent",
        %{
          conn: conn
        } = context do
@@ -242,24 +243,15 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     |> element("#new-reconsider-person button")
     |> render_click()
 
-    assert has_element?(
-             view,
-             "#new-reconsider-person label[for='new_person_bio']",
-             "One-line biography"
-           )
-
-    assert has_element?(view, "#new-reconsider-person input[name='new_person[bio]']")
-    refute has_element?(view, "#new-reconsider-person textarea[name='new_person[bio]']")
+    assert has_element?(view, "#voting-consent-modal")
 
     render_change(view, "new-person-change", %{
       "new_person" => %{"name" => name, "bio" => "Knows the issue well."}
     })
 
-    view
-    |> element("#new-reconsider-person button", "Add this person")
-    |> render_click()
+    render_click(view, "add-new-person")
 
-    assert has_element?(view, "#selected-new-people", name)
+    refute has_element?(view, "#selected-new-people", name)
     assert Authors.get_author_by(name: name) == nil
 
     render_submit(view, "submit", %{
@@ -270,7 +262,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
       }
     })
 
-    assert has_element?(view, "#reconsider-auth", "Sign in to record your response")
+    assert has_element?(view, "#voting-consent-modal", "No vote has been recorded.")
     assert Authors.get_author_by(name: name) == nil
   end
 

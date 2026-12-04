@@ -54,6 +54,13 @@ defmodule YouCongressWeb.MCPServer.VotesEdit do
       {:error, :forbidden} ->
         {:reply, Response.error(Response.tool(), @forbidden_message), frame}
 
+      {:error, :voting_consent_required} ->
+        {:reply,
+         Response.error(
+           Response.tool(),
+           "Enable voting at /account/voting before saving private votes."
+         ), frame}
+
       nil ->
         {:reply, Response.error(Response.tool(), @not_found_message), frame}
 

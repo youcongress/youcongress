@@ -55,6 +55,7 @@ defmodule YouCongressWeb do
         layout: {YouCongressWeb.Layouts, :app}
 
       on_mount {YouCongressWeb.UserAuth, :refresh_current_user}
+      on_mount {YouCongressWeb.VotingConsentHook, :default}
 
       unquote(html_helpers())
 

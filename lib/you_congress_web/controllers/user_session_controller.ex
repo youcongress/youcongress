@@ -50,7 +50,10 @@ defmodule YouCongressWeb.UserSessionController do
         |> redirect(to: ~p"/log_in")
 
       user = Accounts.get_user_by_email_and_password(email, password) ->
-        handle_pending_actions(user, user_params["pending_actions"])
+        handle_pending_actions(
+          user,
+          YouCongress.PendingActions.without_voting_data(user_params["pending_actions"])
+        )
 
         conn =
           conn

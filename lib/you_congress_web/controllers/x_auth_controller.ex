@@ -41,7 +41,11 @@ defmodule YouCongressWeb.XAuthController do
   defp maybe_store_pending_actions(conn, nil), do: conn
 
   defp maybe_store_pending_actions(conn, pending_actions) do
-    put_session(conn, :oauth_pending_actions, pending_actions)
+    put_session(
+      conn,
+      :oauth_pending_actions,
+      YouCongress.PendingActions.without_voting_data(pending_actions)
+    )
   end
 
   defp maybe_store_return_to(conn, return_to) do
@@ -276,7 +280,10 @@ defmodule YouCongressWeb.XAuthController do
   defp put_optional_author_attr(attrs, field, value), do: Map.put(attrs, field, value)
 
   defp process_pending_actions(conn, user) do
-    pending_json = get_session(conn, :oauth_pending_actions)
+    pending_json =
+      get_session(conn, :oauth_pending_actions)
+      |> YouCongress.PendingActions.without_voting_data()
+
     conn = delete_session(conn, :oauth_pending_actions)
 
     YouCongress.PendingActions.process(user, pending_json)

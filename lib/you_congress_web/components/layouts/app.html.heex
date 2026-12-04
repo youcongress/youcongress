@@ -6,11 +6,22 @@
   return_to={assigns[:return_to]}
 />
 <.account_completion_banner
-  :if={!assigns[:hide_account_completion_banner]}
+  :if={!assigns[:hide_account_completion_banner] && !assigns[:show_voting_consent]}
   current_user={assigns[:current_user]}
   return_to={assigns[:return_to]}
 />
 <main class={assigns[:main_padding_classes] || "px-4 pb-6 sm:px-6 lg:px-8"}>
+  <.modal
+    :if={assigns[:show_voting_consent]}
+    id="voting-consent-modal"
+    show
+    on_cancel={JS.push("close-voting-consent")}
+  >
+    <YouCongressWeb.Components.VotingConsent.prompt
+      current_user={assigns[:current_user]}
+      return_to={assigns[:voting_return_to] || "/"}
+    />
+  </.modal>
   <%= if assigns[:current_user] && assigns[:statement] && assigns[:statement].id do %>
     <div id="statement-quote-actions" class="mb-4 -mx-4 sm:-mx-6 lg:-mx-8">
       <div class="px-4 py-2 bg-gray-100 text-gray-800 text-sm">

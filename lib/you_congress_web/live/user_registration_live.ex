@@ -387,7 +387,9 @@ defmodule YouCongressWeb.UserRegistrationLive do
 
   defp pending_actions(%{"pending_actions" => pending_actions}, session)
        when is_binary(pending_actions) do
-    case Jason.decode(pending_actions) do
+    pending_actions = YouCongress.PendingActions.without_voting_data(pending_actions)
+
+    case Jason.decode(pending_actions || "null") do
       {:ok, %{"council" => council}} when is_map(council) ->
         {[], %{}, pending_actions}
 
@@ -410,7 +412,7 @@ defmodule YouCongressWeb.UserRegistrationLive do
 
   defp pending_actions(session) do
     delegate_ids = session["delegate_ids"] || []
-    votes = session["votes"] || %{}
+    votes = %{}
 
     pending_actions =
       if delegate_ids != [] or map_size(votes) > 0 do

@@ -857,6 +857,20 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </div>
         </section>
       <% else %>
+        <div
+          :if={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
+          id="reconsider-enable-voting"
+          class="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4"
+        >
+          <button
+            type="button"
+            phx-click="open-voting-consent"
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+          >
+            Enable voting
+          </button>
+          <span class="ml-3 text-sm text-gray-600">Choose once before recording your answers.</span>
+        </div>
         <form id="reconsider-form" phx-submit="submit" class="space-y-6">
           <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h2 class="text-xl font-semibold text-gray-900">Did this change your mind?</h2>
@@ -868,6 +882,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           <fieldset
             :for={{item, index} <- Enum.with_index(@reconsideration.reconsideration_statements, 1)}
             id={"statement-#{item.statement_id}"}
+            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
             class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="px-1 text-base font-semibold text-gray-900">
@@ -891,7 +906,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       phx-value-moment="before"
                       phx-value-answer={answer}
                       checked={
-                        selected_answer(@form_params, item.statement_id, :before) == to_string(answer)
+                        selected_answer(@form_params, item.statement_id, :before) ==
+                          to_string(answer)
                       }
                       required
                     />
@@ -919,7 +935,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       phx-value-moment="after"
                       phx-value-answer={answer}
                       checked={
-                        selected_answer(@form_params, item.statement_id, :after) == to_string(answer)
+                        selected_answer(@form_params, item.statement_id, :after) ==
+                          to_string(answer)
                       }
                       required
                     />
@@ -937,6 +954,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
           <fieldset
             id="reconsider-delegates"
+            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
             class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="px-1 text-base font-semibold text-gray-900">
@@ -1284,6 +1302,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
           <button
             type="submit"
+            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
             class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500"
           >
             {if @current_user,

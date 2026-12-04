@@ -17,6 +17,7 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
       <div class="flex space-x-2">
         <CastVoteComponent.button
           answer={:for}
+          consent_required={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
           statement={@statement}
           user_vote_answer={if @current_user_vote, do: @current_user_vote.answer}
           myself={@myself}
@@ -24,6 +25,7 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
         />
         <CastVoteComponent.button
           answer={:abstain}
+          consent_required={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
           statement={@statement}
           user_vote_answer={if @current_user_vote, do: @current_user_vote.answer}
           myself={@myself}
@@ -31,6 +33,7 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
         />
         <CastVoteComponent.button
           answer={:against}
+          consent_required={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
           statement={@statement}
           user_vote_answer={if @current_user_vote, do: @current_user_vote.answer}
           myself={@myself}
@@ -116,15 +119,16 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
   attr :myself, :string, required: true
 
   attr :button_id_prefix, :string, required: true
+  attr :consent_required, :boolean, default: false
 
   def button(assigns) do
     ~H"""
     <div>
       <button
         id={"#{@button_id_prefix}-vote-#{@answer}"}
-        phx-click="vote"
-        phx-value-response={@answer}
-        phx-target={@myself}
+        phx-click={if @consent_required, do: "open-voting-consent", else: "vote"}
+        phx-value-response={if !@consent_required, do: @answer}
+        phx-target={if !@consent_required, do: @myself}
         class={"rounded-lg bg-#{ResultsComponent.response_color(@answer)}-700 h-10 w-16 flex md:p-4 flex-col justify-center items-center p-1 text-xs font-semibold text-white shadow-sm ring-1 ring-inset ring-#{ResultsComponent.response_color(@answer)}-500 hover:bg-#{ResultsComponent.response_color(@answer)}-800 #{if @user_vote_answer && @user_vote_answer != @answer, do: "opacity-40", else: ""}"}
       >
         <%= if assigns[:label1] && assigns[:label2] do %>
@@ -168,18 +172,7 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
 
   @impl true
   def handle_event("vote", %{"response" => response}, %{assigns: %{current_user: nil}} = socket) do
-    %{assigns: %{statement: statement}} = socket
-
-    send(
-      self(),
-      {:require_auth_to_vote,
-       %{
-         statement_id: statement.id,
-         statement_title: statement.title,
-         answer: response
-       }}
-    )
-
+    _ = response
     {:noreply, socket}
   end
 
@@ -210,6 +203,9 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
           |> maybe_assign_results_variables()
 
         {:noreply, socket}
+
+      {:error, :voting_consent_required} ->
+        {:noreply, put_flash(socket, :error, "Enable voting before recording a vote.")}
 
       {:error, error} ->
         Logger.error("Error creating vote: #{inspect(error)}")

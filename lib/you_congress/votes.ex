@@ -514,6 +514,12 @@ defmodule YouCongress.Votes do
 
   """
   def create_vote(attrs \\ %{}) do
+    YouCongress.Privacy.VotingConsent.with_private_vote_consent(attrs, nil, fn ->
+      do_create_vote(attrs)
+    end)
+  end
+
+  defp do_create_vote(attrs) do
     user_id = endorsement_user_id(attrs)
     attrs = provenance_attrs(attrs)
 
@@ -555,6 +561,12 @@ defmodule YouCongress.Votes do
 
   """
   def update_vote(%Vote{} = vote, attrs) do
+    YouCongress.Privacy.VotingConsent.with_private_vote_consent(attrs, vote, fn ->
+      do_update_vote(vote, attrs)
+    end)
+  end
+
+  defp do_update_vote(vote, attrs) do
     user_id = endorsement_user_id(attrs)
 
     Repo.transaction(fn ->

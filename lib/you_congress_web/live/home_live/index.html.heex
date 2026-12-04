@@ -142,9 +142,19 @@
                       </div>
                       <div class="flex gap-2 mb-4 justify-center">
                         <button
-                          phx-click="vote"
-                          phx-value-id={statement.id}
-                          phx-value-answer="for"
+                          phx-click={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "vote",
+                              else: "open-voting-consent"
+                          }
+                          phx-value-id={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: statement.id
+                          }
+                          phx-value-answer={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "for"
+                          }
                           class={"px-3 py-1 rounded-md text-sm font-medium transition-colors " <>
                             if user_vote.answer == :for, do: "bg-emerald-600 text-white", else: "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
                           }
@@ -152,9 +162,19 @@
                           Vote For
                         </button>
                         <button
-                          phx-click="vote"
-                          phx-value-id={statement.id}
-                          phx-value-answer="abstain"
+                          phx-click={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "vote",
+                              else: "open-voting-consent"
+                          }
+                          phx-value-id={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: statement.id
+                          }
+                          phx-value-answer={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "abstain"
+                          }
                           class={"px-3 py-1 rounded-md text-sm font-medium transition-colors " <>
                             if user_vote.answer == :abstain, do: "bg-gray-600 text-white", else: "bg-gray-100 text-gray-800 hover:bg-gray-200"
                           }
@@ -162,9 +182,19 @@
                           Abstain
                         </button>
                         <button
-                          phx-click="vote"
-                          phx-value-id={statement.id}
-                          phx-value-answer="against"
+                          phx-click={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "vote",
+                              else: "open-voting-consent"
+                          }
+                          phx-value-id={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: statement.id
+                          }
+                          phx-value-answer={
+                            if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                              do: "against"
+                          }
                           class={"px-3 py-1 rounded-md text-sm font-medium transition-colors " <>
                             if user_vote.answer == :against, do: "bg-rose-600 text-white", else: "bg-rose-100 text-rose-800 hover:bg-rose-200"
                           }
@@ -192,25 +222,55 @@
                         </div>
                         <div class="flex justify-center gap-2 mb-4">
                           <button
-                            phx-click="vote"
-                            phx-value-id={statement.id}
-                            phx-value-answer="for"
+                            phx-click={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "vote",
+                                else: "open-voting-consent"
+                            }
+                            phx-value-id={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: statement.id
+                            }
+                            phx-value-answer={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "for"
+                            }
                             class="px-3 py-1 rounded-md text-sm font-medium bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
                           >
                             Vote For
                           </button>
                           <button
-                            phx-click="vote"
-                            phx-value-id={statement.id}
-                            phx-value-answer="abstain"
+                            phx-click={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "vote",
+                                else: "open-voting-consent"
+                            }
+                            phx-value-id={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: statement.id
+                            }
+                            phx-value-answer={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "abstain"
+                            }
                             class="px-3 py-1 rounded-md text-sm font-medium bg-gray-100 text-gray-800 hover:bg-gray-200 transition-colors"
                           >
                             Abstain
                           </button>
                           <button
-                            phx-click="vote"
-                            phx-value-id={statement.id}
-                            phx-value-answer="against"
+                            phx-click={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "vote",
+                                else: "open-voting-consent"
+                            }
+                            phx-value-id={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: statement.id
+                            }
+                            phx-value-answer={
+                              if YouCongress.Privacy.VotingConsent.accepted?(@current_user),
+                                do: "against"
+                            }
                             class="px-3 py-1 rounded-md text-sm font-medium bg-rose-100 text-rose-800 hover:bg-rose-200 transition-colors"
                           >
                             Vote Against

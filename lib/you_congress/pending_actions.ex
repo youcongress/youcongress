@@ -23,18 +23,51 @@ defmodule YouCongress.PendingActions do
   end
 
   def process(%User{} = user, payload) when is_map(payload) do
+    if voting_data?(payload) do
+      YouCongress.Privacy.VotingConsent.with_consent(user, fn -> do_process(user, payload) end)
+    else
+      do_process(user, payload)
+    end
+  end
+
+  def process(%User{}, _payload), do: {:error, :invalid_pending_actions}
+
+  defp do_process(user, payload) do
     with :ok <- validate_payload(payload),
          {:ok, _pending_action} <- stage(user, payload) do
       maybe_process_staged(user)
     end
   end
 
-  def process(%User{}, _payload), do: {:error, :invalid_pending_actions}
+  # Authentication must not carry a pre-consent vote in query strings, hidden
+  # fields or OAuth session cookies. Preserve unrelated Council onboarding.
+  def without_voting_data(nil), do: nil
+
+  def without_voting_data(json) when is_binary(json) do
+    case Jason.decode(json) do
+      {:ok, payload} when is_map(payload) ->
+        payload |> without_voting_data() |> Jason.encode!()
+
+      _ ->
+        nil
+    end
+  end
+
+  def without_voting_data(payload) when is_map(payload) do
+    payload |> Map.delete("reconsideration") |> Map.put("votes", %{})
+  end
+
+  def without_voting_data(_), do: nil
+
+  defp voting_data?(payload),
+    do:
+      Map.has_key?(payload, "reconsideration") or
+        (is_map(payload["votes"]) and map_size(payload["votes"]) > 0)
 
   @doc "Applies and deletes a user's unexpired staged action after email confirmation."
   def process_staged(%User{id: user_id}) do
     Repo.transaction(fn ->
-      user = Repo.get!(User, user_id)
+      user = Repo.one!(from u in User, where: u.id == ^user_id, lock: "FOR UPDATE")
 
       pending_action =
         PendingRegistrationAction
@@ -77,6 +110,9 @@ defmodule YouCongress.PendingActions do
   defp process_locked(%User{adult_confirmed_at: nil}, _pending_action), do: :ok
 
   defp process_locked(user, %PendingRegistrationAction{} = pending_action) do
+    if voting_data?(pending_action.payload) && !YouCongress.Privacy.VotingConsent.accepted?(user),
+      do: Repo.rollback(:voting_consent_required)
+
     if DateTime.compare(pending_action.expires_at, DateTime.utc_now()) == :gt do
       case process_payload(user, pending_action.payload) do
         :ok ->

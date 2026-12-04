@@ -1,0 +1,50 @@
+defmodule YouCongressWeb.VotingConsentHook do
+  @moduledoc false
+  import Phoenix.Component
+  import Phoenix.LiveView
+  alias YouCongress.Privacy.VotingConsent
+  alias YouCongressWeb.ReturnTo
+
+  @reconsider_events ~w(submit select-answer toggle-delegate select-council-list new-person-change
+    search-delegates add-delegate remove-extra-delegate delegate-keydown toggle-new-person add-new-person remove-new-person)
+
+  def on_mount(:default, _params, _session, socket) do
+    socket =
+      socket
+      |> assign(:show_voting_consent, false)
+      |> assign(:voting_return_to, "/")
+      |> attach_hook(:voting_consent, :handle_event, &handle_event/3)
+
+    socket =
+      if socket.root_pid == self() or socket.parent_pid == nil do
+        attach_hook(socket, :voting_return_to, :handle_params, fn _params, url, socket ->
+          {:cont, assign(socket, :voting_return_to, ReturnTo.from_url(url) || "/")}
+        end)
+      else
+        socket
+      end
+
+    {:cont, socket}
+  end
+
+  defp handle_event("open-voting-consent", _params, socket),
+    do: {:halt, assign(socket, :show_voting_consent, true)}
+
+  defp handle_event("close-voting-consent", _params, socket),
+    do: {:halt, assign(socket, :show_voting_consent, false)}
+
+  defp handle_event("vote", _params, %{view: YouCongressWeb.HomeLive.Index} = socket) do
+    if VotingConsent.accepted?(socket.assigns.current_user),
+      do: {:cont, socket},
+      else: {:halt, assign(socket, :show_voting_consent, true)}
+  end
+
+  defp handle_event(event, _params, %{view: YouCongressWeb.ReconsiderLive.Show} = socket)
+       when event in @reconsider_events do
+    if VotingConsent.accepted?(socket.assigns.current_user),
+      do: {:cont, socket},
+      else: {:halt, assign(socket, :show_voting_consent, true)}
+  end
+
+  defp handle_event(_event, _params, socket), do: {:cont, socket}
+end

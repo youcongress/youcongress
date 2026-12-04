@@ -152,7 +152,7 @@ defmodule YouCongressWeb.UserLoginLive do
     form = to_form(%{"email" => email}, as: "user")
 
     delegate_ids = session["delegate_ids"] || []
-    votes = session["votes"] || %{}
+    votes = %{}
 
     return_to =
       ReturnTo.sanitize(
@@ -162,7 +162,7 @@ defmodule YouCongressWeb.UserLoginLive do
     pending_actions =
       cond do
         is_binary(params["pending_actions"]) ->
-          params["pending_actions"]
+          YouCongress.PendingActions.without_voting_data(params["pending_actions"])
 
         delegate_ids != [] or map_size(votes) > 0 ->
           Jason.encode!(%{delegate_ids: delegate_ids, votes: votes})

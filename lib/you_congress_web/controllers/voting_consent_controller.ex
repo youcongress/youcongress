@@ -1,0 +1,72 @@
+defmodule YouCongressWeb.VotingConsentController do
+  use YouCongressWeb, :controller
+  alias YouCongress.Privacy.VotingConsent
+  alias YouCongressWeb.ReturnTo
+
+  plug :hide_optional_account_prompts
+
+  def show(conn, params) do
+    if VotingConsent.accepted?(conn.assigns.current_user) do
+      redirect(conn, to: return_to(params))
+    else
+      render(conn, :show, return_to: return_to(params), error: nil, page_title: "Enable voting")
+    end
+  end
+
+  def accept(conn, params) do
+    case VotingConsent.accept(
+           conn.assigns.current_user,
+           params["consent"] == "true",
+           params["version"]
+         ) do
+      {:ok, _user} ->
+        conn
+        |> put_flash(:info, "Voting enabled. You can now choose your vote.")
+        |> redirect(to: return_to(params))
+
+      {:error, reason} ->
+        message =
+          if reason == :account_incomplete,
+            do: "Confirm your email and that you are 18 or over before enabling voting.",
+            else: "Please check the consent box to enable voting. You can also choose Not now."
+
+        conn
+        |> put_status(:unprocessable_entity)
+        |> render(:show,
+          return_to: return_to(params),
+          error: message,
+          page_title: "Enable voting"
+        )
+    end
+  end
+
+  def withdraw(conn, _params) do
+    case VotingConsent.withdraw(conn.assigns.current_user) do
+      {:ok, _user} ->
+        conn
+        |> put_flash(
+          :info,
+          "Consent withdrawn. Your private votes and Reconsider responses have been deleted."
+        )
+        |> redirect(to: ~p"/settings")
+
+      {:error, _} ->
+        conn
+        |> put_flash(
+          :error,
+          "We could not withdraw consent. Please try again or contact support@youcongress.org."
+        )
+        |> redirect(to: ~p"/settings")
+    end
+  end
+
+  defp hide_optional_account_prompts(conn, _opts),
+    do: assign(conn, :hide_account_completion_banner, true)
+
+  defp return_to(params) do
+    case ReturnTo.sanitize(params["return_to"]) do
+      "/account/voting" <> _ -> "/"
+      path -> path || "/"
+    end
+  end
+end

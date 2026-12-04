@@ -50,6 +50,13 @@ defmodule YouCongressWeb.MCPServer.VotesCreate do
       {:error, :duplicate_vote} ->
         {:reply, Response.error(Response.tool(), @duplicate_vote_message), frame}
 
+      {:error, :voting_consent_required} ->
+        {:reply,
+         Response.error(
+           Response.tool(),
+           "Enable voting at /account/voting before saving private votes."
+         ), frame}
+
       {:error, %Changeset{} = changeset} ->
         {:reply,
          Response.error(

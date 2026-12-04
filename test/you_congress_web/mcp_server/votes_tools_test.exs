@@ -18,6 +18,24 @@ defmodule YouCongressWeb.MCPServer.VotesToolsTest do
   @not_found_message "Vote not found."
 
   describe "VotesCreate.execute/2" do
+    test "API credentials do not substitute for private voting consent" do
+      owner = user_fixture(%{voting_consented_at: nil})
+      api_key = api_key_fixture(owner)
+      statement = statement_fixture()
+
+      with_mocked_response_and_key(api_key.token, fn frame ->
+        assert {:reply, {:error, message}, ^frame} =
+                 VotesCreate.execute(
+                   %{statement_id: statement.id, author_id: owner.author_id, answer: "for"},
+                   frame
+                 )
+
+        assert message =~ "Enable voting"
+      end)
+
+      refute Votes.get_by(statement_id: statement.id, author_id: owner.author_id)
+    end
+
     test "creates a vote when authenticated and authorized" do
       owner = user_fixture()
       api_key = api_key_fixture(owner)

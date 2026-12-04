@@ -163,6 +163,26 @@ defmodule YouCongress.Reconsiderations do
         council_list_id,
         new_people
       ) do
+    YouCongress.Privacy.VotingConsent.with_consent(user, fn ->
+      do_submit_response(
+        reconsideration,
+        user,
+        responses,
+        delegate_ids,
+        council_list_id,
+        new_people
+      )
+    end)
+  end
+
+  defp do_submit_response(
+         reconsideration,
+         user,
+         responses,
+         delegate_ids,
+         council_list_id,
+         new_people
+       ) do
     statement_ids = Enum.map(reconsideration.reconsideration_statements, & &1.statement_id)
 
     with {:ok, normalized_responses} <- normalize_responses(responses),
@@ -368,6 +388,19 @@ defmodule YouCongress.Reconsiderations do
 
   defp remove_submitted_vote(response, user),
     do: Votes.restore_response_vote(response, user.author_id)
+
+  @doc false
+  def erase_private_participation(%User{} = user) do
+    from(s in DelegateSelection, where: s.participant_author_id == ^user.author_id)
+    |> Repo.all()
+    |> Enum.each(&remove_submitted_selection(user, &1))
+
+    Repo.delete_all(from r in Response, where: r.author_id == ^user.author_id)
+
+    Repo.delete_all(
+      from s in DelegateSelection, where: s.participant_author_id == ^user.author_id
+    )
+  end
 
   defp remove_submitted_selection(user, selection) do
     council = Councils.get(user.author_id)

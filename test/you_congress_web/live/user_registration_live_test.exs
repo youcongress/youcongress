@@ -113,7 +113,7 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       end)
     end
 
-    test "defers pre-registration votes until email and adult confirmation", %{
+    test "does not carry pre-consent votes through registration", %{
       conn: conn
     } do
       email = unique_user_email()
@@ -136,7 +136,7 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       user = Accounts.get_user_by_email(email)
       refute user.email_confirmed_at
       refute Votes.get_by(%{author_id: user.author_id, statement_id: statement.id})
-      assert Repo.get_by(PendingRegistrationAction, user_id: user.id)
+      assert Repo.get_by(PendingRegistrationAction, user_id: user.id).payload["votes"] == %{}
 
       token =
         extract_user_token(fn url_fun ->
@@ -149,11 +149,14 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
 
       {:ok, confirmed_user} = Accounts.confirm_adult_eligibility(confirmed_user, true)
       assert :ok = YouCongress.PendingActions.process_staged(confirmed_user)
-      assert Votes.get_by(%{author_id: user.author_id, statement_id: statement.id}).answer == :for
+      refute Votes.get_by(%{author_id: user.author_id, statement_id: statement.id})
+      refute YouCongress.Privacy.VotingConsent.accepted?(confirmed_user)
       refute Repo.get_by(PendingRegistrationAction, user_id: user.id)
     end
 
-    test "preserves a pending Reconsider response with staged people", %{conn: conn} do
+    test "discards pre-consent Reconsider responses and staged people during signup", %{
+      conn: conn
+    } do
       email = unique_user_email()
 
       pending_actions =
@@ -177,9 +180,8 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       user = Accounts.get_user_by_email(email)
       pending = Repo.get_by(PendingRegistrationAction, user_id: user.id)
 
-      assert pending.payload["reconsideration"]["new_people"] == [
-               %{"name" => "Pending expert", "bio" => "Added before registration."}
-             ]
+      refute Map.has_key?(pending.payload, "reconsideration")
+      assert pending.payload["votes"] == %{}
     end
 
     test "preserves return_to in OAuth links", %{conn: conn} do

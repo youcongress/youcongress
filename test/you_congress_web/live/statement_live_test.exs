@@ -610,8 +610,9 @@ defmodule YouCongressWeb.StatementLiveTest do
       |> render_click()
 
       html = render(show_live)
-      assert html =~ "vote-auth-modal"
-      assert html =~ "return_to=%2Fp%2F#{statement.slug}"
+      assert html =~ "voting-consent-modal"
+      assert html =~ URI.encode_www_form("/account/voting?return_to=%2Fp%2F#{statement.slug}")
+      refute html =~ "pending_actions="
     end
 
     test "shows voting and opinion controls without existing votes", %{

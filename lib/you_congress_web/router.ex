@@ -149,6 +149,9 @@ defmodule YouCongressWeb.Router do
 
     live("/settings", SettingsLive, :settings)
     get("/settings/account-data.json", PrivacyController, :export)
+    get("/account/voting", VotingConsentController, :show)
+    post("/account/voting", VotingConsentController, :accept)
+    post("/account/voting/withdraw", VotingConsentController, :withdraw)
     get("/account/age", EligibilityController, :show)
     post("/account/age", EligibilityController, :confirm)
     live("/landing", HomeLive.Index, :index)

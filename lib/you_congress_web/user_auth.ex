@@ -138,7 +138,7 @@ defmodule YouCongressWeb.UserAuth do
     user = conn.assigns[:current_user]
 
     allowed_paths =
-      ~w(/account/age /sign_up /log_out /terms /privacy-policy /faq /settings /settings/account-data.json)
+      ~w(/account/age /account/voting/withdraw /sign_up /log_out /terms /privacy-policy /faq /settings /settings/account-data.json)
 
     if user && !Accounts.adult_confirmed?(user) && conn.request_path not in allowed_paths do
       conn
@@ -159,6 +159,8 @@ defmodule YouCongressWeb.UserAuth do
       ~p"/terms",
       ~p"/privacy-policy",
       ~p"/account/age",
+      ~p"/settings",
+      ~p"/account/voting/withdraw",
       ~p"/settings/account-data.json"
     ]
 

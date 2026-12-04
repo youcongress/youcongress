@@ -53,6 +53,14 @@ defmodule YouCongress.DelegationVotes do
   def update_author_statement_delegated_votes(author_id, statement_id) do
     {:ok, result} =
       Repo.transaction(fn ->
+        # Match the user-before-Council lock order of participation/withdrawal.
+        user =
+          Repo.one(
+            from u in YouCongress.Accounts.User,
+              where: u.author_id == ^author_id,
+              lock: "FOR UPDATE"
+          )
+
         {:ok, council} = Councils.ensure(author_id)
         explanation = Councils.explain(council, statement_id)
         previous = Repo.get_by(Decision, author_id: author_id, statement_id: statement_id)
@@ -66,7 +74,10 @@ defmodule YouCongress.DelegationVotes do
         }
 
         (previous || %Decision{}) |> Decision.changeset(attrs) |> Repo.insert_or_update!()
-        project(author_id, statement_id, explanation.answer)
+
+        if is_nil(user) || YouCongress.Privacy.VotingConsent.accepted?(user) do
+          project(author_id, statement_id, explanation.answer)
+        end
 
         if previous && previous.answer != attrs.answer do
           YouCongress.TrustNetwork.notify(

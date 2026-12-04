@@ -4,6 +4,8 @@ defmodule YouCongressWeb.EligibilityController do
   alias YouCongress.Accounts
   alias YouCongressWeb.ReturnTo
 
+  plug :hide_optional_account_prompts
+
   def show(conn, _params) do
     render(conn, :show, error: nil, page_title: "Before you participate")
   end
@@ -32,4 +34,7 @@ defmodule YouCongressWeb.EligibilityController do
 
   defp maybe_pending_error(conn, _),
     do: put_flash(conn, :error, "Your earlier action could not be saved. Please try it again.")
+
+  defp hide_optional_account_prompts(conn, _opts),
+    do: assign(conn, :hide_account_completion_banner, true)
 end
