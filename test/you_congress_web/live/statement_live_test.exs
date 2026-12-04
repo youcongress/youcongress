@@ -867,7 +867,7 @@ defmodule YouCongressWeb.StatementLiveTest do
       {:ok, show_live, html} = live(conn, ~p"/p/#{statement.slug}")
 
       assert html =~ "Results (3 votes):"
-      assert html =~ "Total"
+      refute html =~ "Total"
       assert html =~ "For 1 (33%)"
       assert html =~ "Abstain 1 (33%)"
       assert html =~ "Against 1 (33%)"

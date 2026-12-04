@@ -59,7 +59,6 @@ defmodule YouCongressWeb.StatementLive.ResultsComponent do
           </div>
 
           <ResultsComponent.result_row
-            label="Total"
             total_votes={@display_total_votes}
             vote_frequencies={@display_vote_frequencies}
             emphasis={true}
@@ -252,7 +251,7 @@ defmodule YouCongressWeb.StatementLive.ResultsComponent do
     """
   end
 
-  attr :label, :string, required: true
+  attr :label, :string, default: nil
   attr :total_votes, :integer, required: true
   attr :vote_frequencies, :map, required: true
   attr :emphasis, :boolean, default: false
@@ -264,9 +263,10 @@ defmodule YouCongressWeb.StatementLive.ResultsComponent do
     ~H"""
     <div class={["space-y-1", @class]}>
       <div class="flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-3">
-        <div class={
-          if @emphasis, do: "text-sm font-semibold", else: "text-xs font-medium text-gray-700"
-        }>
+        <div
+          :if={@label}
+          class={if @emphasis, do: "text-sm font-semibold", else: "text-xs font-medium text-gray-700"}
+        >
           {@label}
           <span class="font-normal text-gray-500">({vote_count_label(@total_votes)})</span>
         </div>
