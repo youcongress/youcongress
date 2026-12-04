@@ -142,6 +142,7 @@ defmodule YouCongressWeb.Router do
     live("/p/:slug/add-quote", StatementLive.AddQuote, :add_quote)
 
     live("/settings", SettingsLive, :settings)
+    get("/settings/account-data.json", PrivacyController, :export)
     live("/landing", HomeLive.Index, :index)
     get("/account-completion/phone", AccountCompletionController, :phone)
     post("/account-completion/dismiss-phone", AccountCompletionController, :dismiss_phone)

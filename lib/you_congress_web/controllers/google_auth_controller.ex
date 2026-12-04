@@ -76,7 +76,7 @@ defmodule YouCongressWeb.GoogleAuthController do
     conn = delete_session(conn, :google_oauth_state)
 
     if is_nil(stored_state) or state != stored_state do
-      Logger.warning("Google OAuth state mismatch: expected=#{stored_state}, got=#{state}")
+      Logger.warning("Google OAuth state mismatch")
 
       conn
       |> put_flash(:error, "Authentication failed. Please try again.")
@@ -86,16 +86,16 @@ defmodule YouCongressWeb.GoogleAuthController do
     end
   end
 
-  def callback(conn, %{"error" => error, "error_description" => description}) do
-    Logger.warning("Google OAuth error: #{error} - #{description}")
+  def callback(conn, %{"error" => _error, "error_description" => _description}) do
+    Logger.warning("Google OAuth request was cancelled or denied")
 
     conn
     |> put_flash(:error, "Authentication was cancelled or denied.")
     |> redirect(to: ~p"/log_in")
   end
 
-  def callback(conn, %{"error" => error}) do
-    Logger.warning("Google OAuth error: #{error}")
+  def callback(conn, %{"error" => _error}) do
+    Logger.warning("Google OAuth request was cancelled or denied")
 
     conn
     |> put_flash(:error, "Authentication was cancelled or denied.")
@@ -113,8 +113,8 @@ defmodule YouCongressWeb.GoogleAuthController do
       {:ok, access_token} ->
         handle_user_info(conn, access_token)
 
-      {:error, reason} ->
-        Logger.error("Google token exchange failed: #{reason}")
+      {:error, _reason} ->
+        Logger.error("Google token exchange failed")
 
         conn
         |> put_flash(:error, "Authentication failed. Please try again.")
@@ -135,8 +135,8 @@ defmodule YouCongressWeb.GoogleAuthController do
         |> put_flash(:error, "Google must verify your email before you can sign in.")
         |> redirect(to: ~p"/log_in")
 
-      {:error, reason} ->
-        Logger.error("Google user info fetch failed: #{reason}")
+      {:error, _reason} ->
+        Logger.error("Google user info fetch failed")
 
         conn
         |> put_flash(:error, "Failed to retrieve your Google profile. Please try again.")

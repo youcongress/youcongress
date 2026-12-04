@@ -699,4 +699,32 @@ defmodule YouCongress.ReconsiderationsTest do
     assert restored.origin == "inferred"
     assert is_nil(restored.cast_by_user_id)
   end
+
+  test "a private response cannot change an existing public vote or its comment", context do
+    user = context.participant
+
+    public_vote =
+      YouCongress.VotesFixtures.public_vote_fixture(%{
+        author_id: user.author_id,
+        statement_id: context.first_statement.id,
+        answer: :against
+      })
+
+    responses = %{
+      to_string(context.first_statement.id) => %{"before" => "against", "after" => "for"},
+      to_string(context.second_statement.id) => %{"before" => "against", "after" => "for"}
+    }
+
+    assert {:ok, saved} =
+             Reconsiderations.submit_response(context.reconsideration, user, responses, [])
+
+    response = Enum.find(saved, &(&1.statement_id == context.first_statement.id))
+    assert response.after_answer == :for
+    assert is_nil(response.cast_vote_id)
+    assert is_nil(response.previous_vote)
+    assert Votes.get_vote!(public_vote.id) == public_vote
+
+    assert {:ok, :removed} = Reconsiderations.remove_response(context.reconsideration, user)
+    assert Votes.get_vote!(public_vote.id) == public_vote
+  end
 end

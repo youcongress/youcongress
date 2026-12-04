@@ -85,7 +85,7 @@ defmodule YouCongressWeb.XAuthController do
 
     cond do
       is_nil(stored_state) or state != stored_state ->
-        Logger.warning("X OAuth state mismatch: expected=#{stored_state}, got=#{state}")
+        Logger.warning("X OAuth state mismatch")
 
         conn
         |> put_flash(:error, "Authentication failed. Please try again.")
@@ -103,8 +103,8 @@ defmodule YouCongressWeb.XAuthController do
     end
   end
 
-  def callback(conn, %{"error" => error, "error_description" => description}) do
-    Logger.warning("X OAuth error: #{error} - #{description}")
+  def callback(conn, %{"error" => _error, "error_description" => _description}) do
+    Logger.warning("X OAuth request was cancelled or denied")
 
     conn
     |> put_flash(:error, "Authentication was cancelled or denied.")
@@ -122,8 +122,8 @@ defmodule YouCongressWeb.XAuthController do
       {:ok, access_token, _refresh_token} ->
         handle_user_info(conn, access_token)
 
-      {:error, reason} ->
-        Logger.error("X token exchange failed: #{reason}")
+      {:error, _reason} ->
+        Logger.error("X token exchange failed")
 
         conn
         |> put_flash(:error, "Authentication failed. Please try again.")
@@ -136,8 +136,8 @@ defmodule YouCongressWeb.XAuthController do
       {:ok, x_user_data} ->
         handle_user_lookup_or_create(conn, x_user_data)
 
-      {:error, reason} ->
-        Logger.error("X user info fetch failed: #{reason}")
+      {:error, _reason} ->
+        Logger.error("X user info fetch failed")
 
         conn
         |> put_flash(:error, "Failed to retrieve your X profile. Please try again.")

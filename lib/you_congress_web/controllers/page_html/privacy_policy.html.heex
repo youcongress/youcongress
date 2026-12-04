@@ -38,7 +38,8 @@
       <b>Reconsider.</b> We collect your selected before and current responses for each statement,
       the Reconsider page and statements concerned, submission time, and any delegates you select.
       The completed response is linked to your account to prevent duplicates. Your current response
-      also updates your YouCongress vote; a vote with a public comment remains public. Delegate
+      also updates your private YouCongress vote, unless you already have a public vote on that
+      statement. Existing public votes and comments are not changed by Reconsider. Delegate
       selections may create a global delegation. We show Reconsider results as aggregate counts
       and do not publish a list of individual Reconsider responses.
     </li>
@@ -132,8 +133,8 @@
       infrastructure data, including IP addresses.
     </li>
     <li>
-      AppSignal provides application performance and error monitoring and may process technical
-      diagnostic data, including request, session, and submitted-form context.
+      AppSignal provides application performance and error monitoring. We disable automatic
+      submission of form parameters, session data, and request headers to AppSignal.
     </li>
     <li>
       Plausible provides the limited, cookieless aggregate audience measurement described above.
@@ -171,8 +172,9 @@
     <li>Substack manages newsletter subscriptions and delivery, as described below.</li>
   </ul>
   <p>
-    A Reconsider page may embed a YouTube video or display profile images hosted by third parties.
-    When those resources load, the relevant third party receives your IP address and standard
+    A Reconsider page loads an embedded YouTube video only after you select “Load YouTube video”.
+    You can unload the player at any time. Pages may also display profile images hosted by third
+    parties. When those resources load, the relevant third party receives your IP address and standard
     browser request information. If you follow a link to an article, video, or source, its publisher
     processes your request under its own privacy policy.
   </p>

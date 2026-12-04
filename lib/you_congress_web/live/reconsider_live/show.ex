@@ -39,6 +39,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:new_person_form, new_person_form())
       |> assign(:new_person_error, nil)
       |> assign(:show_auth, false)
+      |> assign(:load_video, false)
       |> assign(:pending_actions, nil)
       |> assign(:page_title, reconsideration.title)
       |> assign(
@@ -77,6 +78,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   end
 
   @impl true
+  def handle_event("load-video", _params, socket) do
+    {:noreply, assign(socket, :load_video, true)}
+  end
+
+  def handle_event("unload-video", _params, socket) do
+    {:noreply, assign(socket, :load_video, false)}
+  end
+
   def handle_event("submit", %{"response" => params}, socket) do
     params = normalize_form_params(params, socket)
 
@@ -676,8 +685,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           Created on YouCongress by {author_name(@reconsideration.creator)}
         </p>
         <%= if embed_url = youtube_embed_url(@reconsideration) do %>
-          <div class="mx-auto mt-6 aspect-video max-w-xl overflow-hidden rounded-xl bg-black shadow-sm">
+          <div class="mx-auto mt-6 aspect-video max-w-xl overflow-hidden rounded-xl bg-gray-100 shadow-sm">
             <iframe
+              :if={@load_video}
               id="reconsider-youtube-video"
               class="h-full w-full"
               src={embed_url}
@@ -687,7 +697,37 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowfullscreen
             ></iframe>
+            <div :if={!@load_video} class="flex h-full flex-col items-center justify-center gap-3 p-6">
+              <button
+                id="load-reconsider-video"
+                type="button"
+                phx-click="load-video"
+                class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500"
+              >
+                Load YouTube video
+              </button>
+              <p class="max-w-sm text-sm text-gray-600">
+                Loading connects to YouTube and shares your IP address and browser information.
+              </p>
+              <.link
+                href={@reconsideration.content_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-sm text-indigo-700 underline"
+              >
+                Watch on YouTube ↗
+              </.link>
+            </div>
           </div>
+          <button
+            :if={@load_video}
+            id="unload-reconsider-video"
+            type="button"
+            phx-click="unload-video"
+            class="mt-2 text-sm text-gray-500 underline"
+          >
+            Unload video
+          </button>
         <% else %>
           <.link
             href={@reconsideration.content_url}

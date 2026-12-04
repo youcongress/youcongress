@@ -62,6 +62,15 @@ config :logger, :console,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# Votes, Council selections, support messages and credentials must not be copied
+# into request/event parameter logs or third-party diagnostic samples.
+config :phoenix, :filter_parameters, {:keep, []}
+
+config :appsignal, :config,
+  send_params: false,
+  send_session_data: false,
+  request_headers: []
+
 oban_plugins =
   [
     # 7 days = 604,800 seconds
