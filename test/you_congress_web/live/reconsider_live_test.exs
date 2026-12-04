@@ -487,6 +487,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
            )
 
     assert has_element?(view, "#load-reconsider-video", "Play video")
+    refute has_element?(view, "a", "Watch on YouTube")
 
     assert has_element?(
              view,
@@ -500,7 +501,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
              "#reconsider-youtube-video[src='https://www.youtube-nocookie.com/embed/RIJJB5B2lHU?autoplay=1'][allow*='autoplay']"
            )
 
-    assert has_element?(view, ".mx-auto.max-w-xl #reconsider-youtube-video")
+    assert has_element?(view, ".mx-auto.max-w-lg #reconsider-youtube-video")
     refute has_element?(view, "#load-reconsider-video")
     refute has_element?(view, "#reconsider-video-preview")
     refute html =~ "Open the original video"

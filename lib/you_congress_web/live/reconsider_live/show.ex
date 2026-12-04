@@ -640,7 +640,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           Created on YouCongress by {author_name(@reconsideration.creator)}
         </p>
         <%= if video_id = YouTube.video_id(@reconsideration) do %>
-          <div class="mx-auto mt-6 aspect-video max-w-xl overflow-hidden rounded-xl bg-gray-100 shadow-sm">
+          <div class="mx-auto mt-6 aspect-video max-w-lg overflow-hidden rounded-xl bg-gray-100 shadow-sm">
             <iframe
               :if={@load_video}
               id="reconsider-youtube-video"
@@ -673,8 +673,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               </span>
             </button>
           </div>
-          <div :if={!@load_video} class="mx-auto mt-3 max-w-xl space-y-2">
-            <p id="reconsider-video-privacy" class="text-sm text-gray-600">
+          <div :if={!@load_video} class="mx-auto mt-2 max-w-lg">
+            <p id="reconsider-video-privacy" class="text-xs leading-relaxed text-gray-600">
               Playing shares your IP address and browser data with YouTube.
               <.link
                 href={~p"/privacy-policy#youtube-videos"}
@@ -685,14 +685,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 Privacy details
               </.link>
             </p>
-            <.link
-              href={@reconsideration.content_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-sm text-indigo-700 underline"
-            >
-              Watch on YouTube ↗
-            </.link>
           </div>
           <button
             :if={@load_video}
