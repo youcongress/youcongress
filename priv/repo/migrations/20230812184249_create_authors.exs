@@ -5,8 +5,8 @@ defmodule YouCongress.Repo.Migrations.CreateAuthors do
     create table(:authors) do
       add :name, :string
       add :bio, :text
-      add :wikipedia_url, :string, unique: true
-      add :twitter_url, :string, unique: true
+      add :wikipedia_url, :string
+      add :twitter_url, :string
       add :country, :string
       add :is_twin, :boolean, default: false, null: false
 
