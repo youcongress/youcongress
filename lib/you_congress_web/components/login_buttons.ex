@@ -1,6 +1,6 @@
 defmodule YouCongressWeb.Components.LoginButtons do
   @moduledoc """
-  A component that renders login buttons for Google, X, and email/password.
+  A component that renders login buttons for Google, X, and email.
   Used to prompt non-logged users to log in after voting.
   """
 
@@ -69,7 +69,7 @@ defmodule YouCongressWeb.Components.LoginButtons do
         >
           {if @email_action == :sign_up,
             do: "Sign up with email",
-            else: "Log in with email/password"}
+            else: "Log in with email"}
         </.link>
       </div>
     </div>
