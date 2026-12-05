@@ -51,7 +51,16 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ "Before this article"
     assert has_element?(view, "#reconsider-creator-attribution", "Created on YouCongress by")
     refute has_element?(view, "#reconsider-share-banner")
-    refute html =~ "Sign in to record your response"
+    assert html =~ "Sign in to record your response"
+    refute has_element?(view, "#reconsider-enable-voting")
+    refute has_element?(view, "#reconsider-form[phx-submit]")
+    refute has_element?(view, "fieldset[id^=statement-][disabled]")
+    refute has_element?(view, "#reconsider-form input[type=radio][phx-click]")
+    refute has_element?(view, "#reconsider-delegates[disabled]")
+    refute has_element?(view, "#suggested-delegates input[phx-click]")
+    assert has_element?(view, "#suggested-delegate-#{context.delegate.id}")
+    assert has_element?(view, "#reconsider-page[phx-hook=ReconsiderDraft]")
+    assert has_element?(view, "#reconsider-auth a[href='/privacy-policy']")
 
     params = %{
       "response" => %{
@@ -70,6 +79,34 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ URI.encode_www_form(URI.encode_www_form(reconsideration_path(context)))
     refute html =~ "pending_actions="
     refute html =~ "Community result"
+  end
+
+  test "a participant without consent can draft answers but cannot send or save them",
+       %{conn: conn} = context do
+    participant = user_fixture(%{voting_consented_at: nil})
+    {:ok, view, _html} = live(log_in_user(conn, participant), reconsideration_path(context))
+
+    refute has_element?(view, "#reconsider-enable-voting")
+    refute has_element?(view, "fieldset[id^=statement-][disabled]")
+    refute has_element?(view, "#reconsider-form input[type=radio][phx-click]")
+    refute has_element?(view, "#reconsider-delegates[disabled]")
+    refute has_element?(view, "#suggested-delegates input[phx-click]")
+    assert has_element?(view, "#suggested-delegate-#{context.delegate.id}")
+    refute has_element?(view, "#reconsider-form[phx-submit]")
+    assert has_element?(view, "#reconsider-consent-link")
+
+    render_click(view, "select-answer", %{
+      "statement-id" => to_string(context.statement.id),
+      "moment" => "before",
+      "answer" => "for"
+    })
+
+    assert has_element?(view, "#voting-consent-modal")
+    refute has_element?(view, "#reconsider-form input[type=radio][checked]")
+
+    render_click(view, "toggle-delegate", %{"id" => to_string(context.delegate.id)})
+    refute has_element?(view, "#suggested-delegates input[checked]")
+    refute YouCongress.Delegations.delegating?(participant.author_id, context.delegate.id)
   end
 
   test "delegate names and pictures select them while quote counts link to their profiles",

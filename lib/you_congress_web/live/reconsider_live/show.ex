@@ -5,6 +5,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Authors
   alias YouCongress.Delegations
   alias YouCongress.Reconsiderations
+  alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
   alias YouCongressWeb.SEO
@@ -595,7 +596,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <div
+      id="reconsider-page"
+      phx-hook="ReconsiderDraft"
+      data-draft-key={"reconsider-draft:#{@reconsideration.id}"}
+      data-completed={to_string(@completed)}
+      data-draft-owner={if @current_user, do: to_string(@current_user.id), else: "guest"}
+      class="mx-auto max-w-3xl px-4 py-8 sm:px-6"
+    >
       <section
         :if={@can_manage_reconsideration}
         id="reconsider-share-banner"
@@ -857,21 +865,12 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </div>
         </section>
       <% else %>
-        <div
-          :if={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
-          id="reconsider-enable-voting"
-          class="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4"
+        <.dynamic_tag
+          tag_name={if VotingConsent.accepted?(@current_user), do: "form", else: "div"}
+          id="reconsider-form"
+          phx-submit={if VotingConsent.accepted?(@current_user), do: "submit"}
+          class="space-y-6"
         >
-          <button
-            type="button"
-            phx-click="open-voting-consent"
-            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
-          >
-            Enable voting
-          </button>
-          <span class="ml-3 text-sm text-gray-600">Choose once before recording your answers.</span>
-        </div>
-        <form id="reconsider-form" phx-submit="submit" class="space-y-6">
           <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h2 class="text-xl font-semibold text-gray-900">Did this change your mind?</h2>
             <p class="mt-2 text-sm text-gray-600">
@@ -882,8 +881,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           <fieldset
             :for={{item, index} <- Enum.with_index(@reconsideration.reconsideration_statements, 1)}
             id={"statement-#{item.statement_id}"}
-            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
-            class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="px-1 text-base font-semibold text-gray-900">
               {index}. {item.statement_title}
@@ -901,7 +899,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       type="radio"
                       name={"response[answers][#{item.statement_id}][before]"}
                       value={answer}
-                      phx-click="select-answer"
+                      phx-click={if VotingConsent.accepted?(@current_user), do: "select-answer"}
                       phx-value-statement-id={item.statement_id}
                       phx-value-moment="before"
                       phx-value-answer={answer}
@@ -930,7 +928,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       type="radio"
                       name={"response[answers][#{item.statement_id}][after]"}
                       value={answer}
-                      phx-click="select-answer"
+                      phx-click={if VotingConsent.accepted?(@current_user), do: "select-answer"}
                       phx-value-statement-id={item.statement_id}
                       phx-value-moment="after"
                       phx-value-answer={answer}
@@ -954,8 +952,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
           <fieldset
             id="reconsider-delegates"
-            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
-            class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="px-1 text-base font-semibold text-gray-900">
               Who would you trust to represent you?
@@ -980,7 +977,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                   type="checkbox"
                   name="response[delegate_ids][]"
                   value={delegate.author_id}
-                  phx-click="toggle-delegate"
+                  phx-click={if VotingConsent.accepted?(@current_user), do: "toggle-delegate"}
                   phx-value-id={delegate.author_id}
                   checked={to_string(delegate.author_id) in @form_params["delegate_ids"]}
                   class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
@@ -1283,7 +1280,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </fieldset>
 
           <div
-            :if={@show_auth}
+            :if={!@current_user}
             id="reconsider-auth"
             class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
           >
@@ -1294,26 +1291,48 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </p>
             <LoginButtons.render
               class="mt-4"
-              pending_actions={@pending_actions}
-              return_to={@return_to}
+              return_to={~p"/account/voting?#{%{return_to: @return_to}}"}
               email_action={:sign_up}
             />
+            <p class="mt-3 text-xs text-gray-600">
+              We save your answers and delegate choices, which may reveal political opinions.
+              <.link
+                href={~p"/privacy-policy"}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline"
+              >
+                Privacy policy
+              </.link>
+            </p>
+          </div>
+
+          <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
+            <.link
+              id="reconsider-consent-link"
+              href={~p"/account/voting?#{%{return_to: @return_to}}"}
+              class="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
+            >
+              Continue to save my response
+            </.link>
+            <p class="mt-3 text-xs text-gray-600">
+              Your draft answers and delegate choices stay in this browser tab until you consent
+              to saving them.
+            </p>
           </div>
 
           <button
+            :if={VotingConsent.accepted?(@current_user)}
             type="submit"
-            disabled={!YouCongress.Privacy.VotingConsent.accepted?(@current_user)}
             class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500"
           >
-            {if @current_user,
-              do: "Save my response",
-              else: "Record my response and see results"}
+            Save my response
           </button>
 
           <p class="text-center text-xs text-gray-500">
             Results are shown in aggregate. You can remove your response at any time.
           </p>
-        </form>
+        </.dynamic_tag>
       <% end %>
     </div>
     """

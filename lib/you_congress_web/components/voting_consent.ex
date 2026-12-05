@@ -12,6 +12,16 @@ defmodule YouCongressWeb.Components.VotingConsent do
   attr :error, :string, default: nil
 
   def prompt(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :decline_to,
+        if(String.starts_with?(assigns.return_to, "/council"),
+          do: ~p"/explore",
+          else: assigns.return_to
+        )
+      )
+
     ~H"""
     <div id="enable-voting-prompt" class="space-y-4">
       <h1 id="voting-consent-modal-title" class="text-xl font-semibold text-gray-900">
@@ -19,7 +29,6 @@ defmodule YouCongressWeb.Components.VotingConsent do
       </h1>
       <%= if @current_user do %>
         <p id="voting-consent-modal-description" class="text-sm text-gray-600">
-          Choose once before recording private votes or Reconsider answers.
           YouCongress is operated by Hector Perez Arenas.
         </p>
         <.form for={%{}} action={~p"/account/voting"} id="voting-consent-form" class="space-y-4">
@@ -37,7 +46,8 @@ defmodule YouCongressWeb.Components.VotingConsent do
             <span>{VotingConsent.statement()}</span>
           </label>
           <p class="text-sm text-gray-600">
-            Votes stay private unless you post a public comment. Reconsider answers stay private.
+            Private votes, Reconsider answers and Council assignments stay private.
+            Comments, their votes and published lists are public.
             <.link
               href={~p"/privacy-policy"}
               target="_blank"
@@ -50,7 +60,7 @@ defmodule YouCongressWeb.Components.VotingConsent do
           <p :if={@error} role="alert" class="text-sm text-red-600">{@error}</p>
           <div class="flex items-center gap-4">
             <.button>Enable voting</.button>
-            <.link href={@return_to} class="text-sm text-gray-600 underline">Not now</.link>
+            <.link href={@decline_to} class="text-sm text-gray-600 underline">Not now</.link>
           </div>
         </.form>
       <% else %>
@@ -62,7 +72,7 @@ defmodule YouCongressWeb.Components.VotingConsent do
           href={ReturnTo.sign_up_path(~p"/account/voting?#{%{return_to: @return_to}}")}
           class="inline-block text-sm text-indigo-700 underline"
         >Create an account</.link>
-        <.link href={@return_to} class="ml-4 text-sm text-gray-600 underline">Not now</.link>
+        <.link href={@decline_to} class="ml-4 text-sm text-gray-600 underline">Not now</.link>
       <% end %>
     </div>
     """

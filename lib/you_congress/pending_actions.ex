@@ -40,7 +40,7 @@ defmodule YouCongress.PendingActions do
   end
 
   # Authentication must not carry a pre-consent vote in query strings, hidden
-  # fields or OAuth session cookies. Preserve unrelated Council onboarding.
+  # fields or OAuth session cookies. Preserve invitation references only.
   def without_voting_data(nil), do: nil
 
   def without_voting_data(json) when is_binary(json) do
@@ -54,14 +54,18 @@ defmodule YouCongress.PendingActions do
   end
 
   def without_voting_data(payload) when is_map(payload) do
-    payload |> Map.delete("reconsideration") |> Map.put("votes", %{})
+    payload
+    |> Map.drop(["reconsideration", "council"])
+    |> Map.put("votes", %{})
+    |> Map.put("delegate_ids", [])
   end
 
   def without_voting_data(_), do: nil
 
   defp voting_data?(payload),
     do:
-      Map.has_key?(payload, "reconsideration") or
+      Map.has_key?(payload, "reconsideration") or Map.has_key?(payload, "council") or
+        (is_list(payload["delegate_ids"]) and payload["delegate_ids"] != []) or
         (is_map(payload["votes"]) and map_size(payload["votes"]) > 0)
 
   @doc "Applies and deletes a user's unexpired staged action after email confirmation."

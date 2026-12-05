@@ -28,6 +28,15 @@ defmodule YouCongress.DelegationVotes do
   end
 
   def update_author_delegated_votes(author_id) do
+    case YouCongress.Privacy.VotingConsent.with_author_consent(author_id, fn ->
+           refresh_author(author_id)
+         end) do
+      {:error, :voting_consent_required} -> :ok
+      result -> result
+    end
+  end
+
+  defp refresh_author(author_id) do
     {:ok, _} = Councils.ensure(author_id)
     ids = [author_id | Councils.delegate_ids(author_id)]
 
@@ -51,16 +60,17 @@ defmodule YouCongress.DelegationVotes do
     do: update_author_statement_delegated_votes(a, s)
 
   def update_author_statement_delegated_votes(author_id, statement_id) do
+    case YouCongress.Privacy.VotingConsent.with_author_consent(author_id, fn ->
+           refresh_statement(author_id, statement_id)
+         end) do
+      {:error, :voting_consent_required} -> :ok
+      result -> result
+    end
+  end
+
+  defp refresh_statement(author_id, statement_id) do
     {:ok, result} =
       Repo.transaction(fn ->
-        # Match the user-before-Council lock order of participation/withdrawal.
-        user =
-          Repo.one(
-            from u in YouCongress.Accounts.User,
-              where: u.author_id == ^author_id,
-              lock: "FOR UPDATE"
-          )
-
         {:ok, council} = Councils.ensure(author_id)
         explanation = Councils.explain(council, statement_id)
         previous = Repo.get_by(Decision, author_id: author_id, statement_id: statement_id)
@@ -75,9 +85,7 @@ defmodule YouCongress.DelegationVotes do
 
         (previous || %Decision{}) |> Decision.changeset(attrs) |> Repo.insert_or_update!()
 
-        if is_nil(user) || YouCongress.Privacy.VotingConsent.accepted?(user) do
-          project(author_id, statement_id, explanation.answer)
-        end
+        project(author_id, statement_id, explanation.answer)
 
         if previous && previous.answer != attrs.answer do
           YouCongress.TrustNetwork.notify(
@@ -152,24 +160,26 @@ defmodule YouCongress.DelegationVotes do
       )
 
     Enum.each(Enum.uniq(Councils.followers(delegate_id) ++ legacy), fn id ->
-      Repo.transaction(fn ->
-        {:ok, _} = Councils.ensure(id)
+      YouCongress.Privacy.VotingConsent.with_author_consent(id, fn ->
+        Repo.transaction(fn ->
+          {:ok, _} = Councils.ensure(id)
 
-        Repo.update_all(
-          from(d in Decision, where: d.author_id == ^id and d.statement_id == ^statement_id),
-          set: [council_version: -1]
-        )
+          Repo.update_all(
+            from(d in Decision, where: d.author_id == ^id and d.statement_id == ^statement_id),
+            set: [council_version: -1]
+          )
 
-        YouCongress.TrustNetwork.notify(
-          id,
-          evidence_notice_key(delegate_id, statement_id),
-          "Evidence or a position from one of your council members changed.",
-          "/council?statement=#{statement_id}"
-        )
+          YouCongress.TrustNetwork.notify(
+            id,
+            evidence_notice_key(delegate_id, statement_id),
+            "Evidence or a position from one of your council members changed.",
+            "/council?statement=#{statement_id}"
+          )
 
-        %{author_id: id, statement_id: statement_id}
-        |> RefreshAuthorStatementDelegatedVotesWorker.new()
-        |> Oban.insert!()
+          %{author_id: id, statement_id: statement_id}
+          |> RefreshAuthorStatementDelegatedVotesWorker.new()
+          |> Oban.insert!()
+        end)
       end)
     end)
 

@@ -21,7 +21,10 @@ defmodule YouCongressWeb.VotingConsentController do
          ) do
       {:ok, _user} ->
         conn
-        |> put_flash(:info, "Voting enabled. You can now choose your vote.")
+        |> put_flash(
+          :info,
+          "Voting enabled for private votes, Reconsider responses and My Council delegations."
+        )
         |> redirect(to: return_to(params))
 
       {:error, reason} ->
@@ -46,7 +49,7 @@ defmodule YouCongressWeb.VotingConsentController do
         conn
         |> put_flash(
           :info,
-          "Consent withdrawn. Your private votes and Reconsider responses have been deleted."
+          "Consent withdrawn. Your private votes, Reconsider responses and Council delegations have been deleted."
         )
         |> redirect(to: ~p"/settings")
 

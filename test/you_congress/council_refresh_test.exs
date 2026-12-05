@@ -325,7 +325,9 @@ defmodule YouCongress.CouncilRefreshTest do
     assert Enum.count(queries, &String.contains?(&1, ~s(FROM "councils"))) == 1
     assert Enum.count(queries, &String.contains?(&1, ~s(FROM "council_lists"))) == 1
     locks = Enum.filter(queries, &String.contains?(&1, ["FOR UPDATE", "FOR NO KEY UPDATE"]))
-    assert [consent_lock, author_lock, council_lock] = locks
+    assert [consent_lock, author_lock, council_lock | rechecks] = locks
+    # Explanation reads can recheck the consent row already locked by refresh.
+    assert Enum.all?(rechecks, &(&1 == consent_lock))
     assert consent_lock =~ ~s(FROM "users")
     assert author_lock =~ ~s(FROM "authors")
     assert author_lock =~ "FOR NO KEY UPDATE"

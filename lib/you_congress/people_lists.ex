@@ -104,7 +104,10 @@ defmodule YouCongress.PeopleLists do
   def use_for_council(%User{} = user, source_id, target_id, version, copy?) do
     if Permissions.blocked?(user),
       do: {:error, :forbidden},
-      else: assign_source(user, source_id, target_id, version, copy?)
+      else:
+        YouCongress.Privacy.VotingConsent.with_author_consent(user.author_id, fn ->
+          assign_source(user, source_id, target_id, version, copy?)
+        end)
   end
 
   defp assign_source(user, source_id, target_id, version, copy?) do
@@ -152,6 +155,27 @@ defmodule YouCongress.PeopleLists do
   def update(_, _, _), do: {:error, :forbidden}
 
   defp persist(user, id, attrs) do
+    linked_private? =
+      id &&
+        Repo.exists?(
+          from p in PeopleList,
+            join: l in List,
+            on: l.people_list_id == p.id,
+            join: c in Council,
+            on: c.id == l.council_id,
+            where: p.id == ^id and not p.public and c.author_id == ^user.author_id
+        )
+
+    if linked_private? || Councils.value(attrs, :link_council) in [true, "true"] do
+      YouCongress.Privacy.VotingConsent.with_author_consent(user.author_id, fn ->
+        persist_list(user, id, attrs)
+      end)
+    else
+      persist_list(user, id, attrs)
+    end
+  end
+
+  defp persist_list(user, id, attrs) do
     if Permissions.blocked?(user) do
       {:error, :forbidden}
     else

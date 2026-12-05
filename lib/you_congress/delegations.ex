@@ -28,6 +28,14 @@ defmodule YouCongress.Delegations do
 
   """
   def create_delegation(attrs \\ %{}) do
+    author_id = Map.get(attrs, :deleguee_id) || Map.get(attrs, "deleguee_id")
+
+    YouCongress.Privacy.VotingConsent.with_author_consent(author_id, fn ->
+      create_with_consent(attrs)
+    end)
+  end
+
+  defp create_with_consent(attrs) do
     result =
       %Delegation{}
       |> Delegation.changeset(attrs)
@@ -35,14 +43,14 @@ defmodule YouCongress.Delegations do
 
     case result do
       {:ok, delegation} ->
-        sync_council(delegation, :add)
+        with {:ok, _} <- sync_council(delegation, :add) do
+          DelegationVotes.update_delegated_votes(%{
+            deleguee_id: delegation.deleguee_id,
+            delegate_id: delegation.delegate_id
+          })
 
-        DelegationVotes.update_delegated_votes(%{
-          deleguee_id: delegation.deleguee_id,
-          delegate_id: delegation.delegate_id
-        })
-
-        {:ok, delegation}
+          {:ok, delegation}
+        end
 
       {:error, changeset} ->
         {:error, changeset}

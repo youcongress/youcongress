@@ -68,7 +68,7 @@ defmodule YouCongressWeb.Components.LoginButtons do
           class="inline-flex items-center py-1.5 px-3 text-sm text-gray-600 hover:text-indigo-600 hover:underline"
         >
           {if @email_action == :sign_up,
-            do: "Sign up with email/password",
+            do: "Sign up with email",
             else: "Log in with email/password"}
         </.link>
       </div>

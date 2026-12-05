@@ -26,6 +26,7 @@ import Turnstile from "./hooks/turnstile"
 import SessionLogin from "./hooks/session_login"
 import InfiniteScroll from "./hooks/infinite_scroll"
 import ReconsiderMotionAd from "./hooks/reconsider_motion_ad"
+import ReconsiderDraft from "./hooks/reconsider_draft"
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
@@ -41,6 +42,7 @@ let Hooks = {
   Turnstile: Turnstile,
   SessionLogin: SessionLogin,
   InfiniteScroll: InfiniteScroll,
+  ReconsiderDraft: ReconsiderDraft,
   ReconsiderMotionAd: ReconsiderMotionAd
 };
 

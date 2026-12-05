@@ -133,40 +133,8 @@ defmodule YouCongress.Councils do
       {:error, :forbidden}
     else
       result =
-        Repo.transaction(fn ->
-          {:ok, council} = ensure(user.author_id)
-
-          if value(attrs, :version) != council.version, do: Repo.rollback(:stale)
-          lists = value(attrs, :lists) || []
-          validate_lists!(council, lists)
-          keep_ids = Enum.map(lists, &value(&1, :id)) |> Enum.reject(&is_nil/1)
-
-          Repo.delete_all(
-            from l in List, where: l.council_id == ^council.id and l.id not in ^keep_ids
-          )
-
-          Enum.each(Enum.with_index(lists), fn {item, index} ->
-            save_list!(council, item, index)
-          end)
-
-          council |> Ecto.Changeset.change(version: council.version + 1) |> Repo.update!()
-          sync_legacy(council.author_id)
-          saved = get(user.author_id)
-          previous_versions = Map.new(council.lists, &{&1.people_list_id, &1.list_version})
-
-          changed_sources =
-            saved.lists
-            |> Enum.filter(&(previous_versions[&1.people_list_id] != &1.list_version))
-            |> Enum.map(& &1.people_list_id)
-
-          affected_authors =
-            Enum.uniq([user.author_id | PeopleLists.dependent_authors(changed_sources)])
-
-          if Keyword.get(opts, :refresh) == :async do
-            YouCongress.DelegationVotes.enqueue_council_refresh(affected_authors)
-          end
-
-          {saved, affected_authors}
+        YouCongress.Privacy.VotingConsent.with_author_consent(user.author_id, fn ->
+          persist_council(user, attrs, opts)
         end)
 
       case result do
@@ -184,6 +152,44 @@ defmodule YouCongress.Councils do
   end
 
   def save(_, _, _), do: {:error, :forbidden}
+
+  defp persist_council(user, attrs, opts) do
+    Repo.transaction(fn ->
+      {:ok, council} = ensure(user.author_id)
+
+      if value(attrs, :version) != council.version, do: Repo.rollback(:stale)
+      lists = value(attrs, :lists) || []
+      validate_lists!(council, lists)
+      keep_ids = Enum.map(lists, &value(&1, :id)) |> Enum.reject(&is_nil/1)
+
+      Repo.delete_all(
+        from l in List, where: l.council_id == ^council.id and l.id not in ^keep_ids
+      )
+
+      Enum.each(Enum.with_index(lists), fn {item, index} ->
+        save_list!(council, item, index)
+      end)
+
+      council |> Ecto.Changeset.change(version: council.version + 1) |> Repo.update!()
+      sync_legacy(council.author_id)
+      saved = get(user.author_id)
+      previous_versions = Map.new(council.lists, &{&1.people_list_id, &1.list_version})
+
+      changed_sources =
+        saved.lists
+        |> Enum.filter(&(previous_versions[&1.people_list_id] != &1.list_version))
+        |> Enum.map(& &1.people_list_id)
+
+      affected_authors =
+        Enum.uniq([user.author_id | PeopleLists.dependent_authors(changed_sources)])
+
+      if Keyword.get(opts, :refresh) == :async do
+        YouCongress.DelegationVotes.enqueue_council_refresh(affected_authors)
+      end
+
+      {saved, affected_authors}
+    end)
+  end
 
   defp validate_lists!(council, lists) do
     unless is_list(lists) and Enum.all?(lists, &is_map/1), do: Repo.rollback(:invalid_lists)
@@ -379,6 +385,12 @@ defmodule YouCongress.Councils do
   end
 
   def sync_legacy(author_id) do
+    YouCongress.Privacy.VotingConsent.with_author_consent(author_id, fn ->
+      sync_legacy_with_consent(author_id)
+    end)
+  end
+
+  defp sync_legacy_with_consent(author_id) do
     ids = delegate_ids(author_id)
 
     Repo.delete_all(
@@ -475,6 +487,30 @@ defmodule YouCongress.Councils do
   def explain(author_or_council, statement_id, lists \\ nil)
 
   def explain(%Council{} = council, statement_id, lists) do
+    case YouCongress.Privacy.VotingConsent.with_author_consent(council.author_id, fn ->
+           explain_with_consent(council, statement_id, lists)
+         end) do
+      {:error, :voting_consent_required} ->
+        %{
+          answer: nil,
+          deciding_list_id: nil,
+          lists: [],
+          version: council.version,
+          direct: nil,
+          effective: nil
+        }
+
+      result ->
+        result
+    end
+  end
+
+  def explain(author_id, statement_id, lists) do
+    {:ok, council} = ensure(author_id)
+    explain(council, statement_id, lists)
+  end
+
+  defp explain_with_consent(council, statement_id, lists) do
     author_id = council.author_id
     lists = lists || council.lists
     ids = lists |> Enum.flat_map(&Enum.map(&1.members, fn m -> m.author_id end)) |> Enum.uniq()
@@ -495,10 +531,5 @@ defmodule YouCongress.Councils do
       direct: direct && direct.answer,
       effective: if(direct, do: direct.answer, else: result.answer)
     })
-  end
-
-  def explain(author_id, statement_id, lists) do
-    {:ok, council} = ensure(author_id)
-    explain(council, statement_id, lists)
   end
 end

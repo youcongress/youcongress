@@ -21,6 +21,93 @@ defmodule YouCongressWeb.EligibilityControllerTest do
              user.id
   end
 
+  test "email signup keeps age forms valid across concurrent page loads", %{conn: conn} do
+    user = user_fixture(%{adult_confirmed_at: nil, voting_consented_at: nil}, nil, false)
+
+    token =
+      extract_user_token(fn url ->
+        Accounts.deliver_user_registration_magic_link_instructions(user, url)
+      end)
+
+    login_page =
+      conn
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> get(~p"/log_in/magic-link/#{token}")
+
+    [login_csrf] =
+      login_page.resp_body
+      |> Floki.parse_document!()
+      |> Floki.attribute("#magic_link_confirmation_form input[name=_csrf_token]", "value")
+
+    signed_in =
+      login_page
+      |> recycle()
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> post(~p"/log_in/magic-link/#{token}", %{
+        "_csrf_token" => login_csrf,
+        "return_to" => "/account/voting"
+      })
+
+    assert redirected_to(signed_in) == "/account/voting"
+    assert Accounts.get_user!(user.id).email_confirmed_at
+    assert is_binary(get_session(signed_in, :_csrf_token))
+    refute get_session(signed_in, :_csrf_token) == get_session(login_page, :_csrf_token)
+
+    # Both requests start with the same post-login cookie, as tabs/frames can.
+    first_page =
+      signed_in
+      |> recycle()
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> get(~p"/account/age")
+
+    second_page =
+      signed_in
+      |> recycle()
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> get(~p"/account/age")
+
+    [age_csrf] =
+      first_page.resp_body
+      |> Floki.parse_document!()
+      |> Floki.attribute("#adult-confirmation input[name=_csrf_token]", "value")
+
+    for invalid_token <- [nil, login_csrf, "invalid"] do
+      assert_raise Plug.CSRFProtection.InvalidCSRFTokenError, fn ->
+        second_page
+        |> recycle()
+        |> put_private(:plug_skip_csrf_protection, false)
+        |> post(~p"/account/age", %{"_csrf_token" => invalid_token, "adult" => "true"})
+      end
+    end
+
+    refute Accounts.adult_confirmed?(Repo.reload!(user))
+
+    response =
+      second_page
+      |> recycle()
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> post(~p"/account/age", %{"_csrf_token" => age_csrf, "adult" => "true"})
+
+    assert redirected_to(response) == "/"
+    assert Accounts.adult_confirmed?(Repo.reload!(user))
+  end
+
+  test "development mailbox requests do not replace the signup return path", %{conn: conn} do
+    user = user_fixture(%{adult_confirmed_at: nil})
+
+    for path <- ["/dev/mailbox", "/dev/mailbox/message-id", "/dev/mailbox/message-id/html"] do
+      conn =
+        conn
+        |> init_test_session(%{age_return_to: "/account/voting?return_to=/reconsider"})
+        |> assign(:current_user, user)
+        |> Map.put(:request_path, path)
+        |> YouCongressWeb.UserAuth.require_adult_confirmation([])
+
+      refute conn.halted
+      assert get_session(conn, :age_return_to) == "/account/voting?return_to=/reconsider"
+    end
+  end
+
   test "a missing or negative declaration does not record acceptance", %{conn: conn} do
     user = user_fixture(%{adult_confirmed_at: nil})
     conn = conn |> log_in_user(user) |> post(~p"/account/age", %{"adult" => "false"})

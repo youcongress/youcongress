@@ -138,14 +138,8 @@
     <h3 class="font-semibold">Private voting</h3>
     <%= if YouCongress.Privacy.VotingConsent.accepted?(@current_user) do %>
       <p class="text-sm text-gray-600">
-        Voting is enabled. You can withdraw consent at any time.
-      </p>
-      <.form for={%{}} action={~p"/account/voting/withdraw"} id="withdraw-voting-consent">
-        <.button>Withdraw and delete private voting data</.button>
-      </.form>
-      <p class="text-sm text-gray-600">
-        Deletes your private votes, Reconsider responses and pending actions. Public comments and
-        their votes remain; you can remove them separately. Independently edited Council lists remain.
+        Private voting, Reconsider responses and My Council delegations are enabled.
+        You can withdraw consent at any time.
       </p>
     <% else %>
       <p class="text-sm text-gray-600">
@@ -159,6 +153,16 @@
         Enable voting
       </button>
     <% end %>
+    <div :if={@current_user.voting_consented_at} class="space-y-3">
+      <.form for={%{}} action={~p"/account/voting/withdraw"} id="withdraw-voting-consent">
+        <.button>Withdraw and delete private voting data</.button>
+      </.form>
+      <p class="text-sm text-gray-600">
+        Deletes your private votes, Reconsider responses, Council assignments, private lists used
+        for delegation and pending actions. Public comments, their votes and published lists remain;
+        you can remove them separately.
+      </p>
+    </div>
   </div>
   <.link href={~p"/settings/account-data.json"} class="mt-3 inline-block text-blue-600 underline">
     Download account data

@@ -129,6 +129,45 @@ defmodule YouCongressWeb.VotingConsentControllerTest do
     refute VotingConsent.accepted?(Repo.reload!(user))
   end
 
+  test "Council uses the shared consent and keeps withdrawal available for old approvals", %{
+    conn: conn
+  } do
+    user = user_fixture()
+
+    user =
+      Repo.update!(
+        Ecto.Changeset.change(user, voting_consent_version: "private-voting-2026-12-04")
+      )
+
+    conn = log_in_user(conn, user)
+    assert {:error, {:redirect, %{to: consent_path}}} = live(conn, "/council")
+    assert consent_path == "/account/voting?return_to=%2Fcouncil"
+    html = conn |> get(consent_path) |> html_response(200)
+    assert html =~ "My Council delegations"
+    assert Floki.find(Floki.parse_document!(html), "a[href='/explore']") != []
+    refute html =~ "checked="
+    {:ok, settings, _} = live(conn, "/settings")
+    assert has_element?(settings, "#withdraw-voting-consent")
+
+    assert redirected_to(
+             post(conn, "/account/voting", %{
+               consent: "true",
+               version: VotingConsent.version(),
+               return_to: "/council"
+             })
+           ) == "/council"
+
+    {:ok, council, _} = live(conn, "/council")
+    assert has_element?(council, "#council-onboarding")
+    refute has_element?(council, "#voting-consent-checkbox")
+
+    # An existing Council socket must also respect withdrawal in another tab.
+    {:ok, _} = VotingConsent.withdraw(user)
+    render_click(council, "add-person", %{"id" => user_fixture().author_id})
+    assert has_element?(council, "#voting-consent-modal")
+    assert YouCongress.Councils.delegate_ids(user.author_id) == []
+  end
+
   test "OAuth and registration do not carry pre-consent votes", %{conn: conn} do
     keys = [:google_client_id, :google_callback_url]
     previous = Map.new(keys, &{&1, Application.get_env(:you_congress, &1)})
@@ -147,17 +186,21 @@ defmodule YouCongressWeb.VotingConsentControllerTest do
 
     payload =
       Jason.encode!(%{
-        delegate_ids: [],
+        delegate_ids: [456],
+        council: %{lists: [%{name: "Private Council choice"}]},
         votes: %{one: %{statement_id: 123, answer: "against"}},
         reconsideration: %{responses: %{secret: "private response"}}
       })
 
     html = conn |> get(~p"/sign_up?#{%{pending_actions: payload}}") |> html_response(200)
     refute html =~ "private response"
+    refute html =~ "Private Council choice"
     refute html =~ "against"
     oauth = get(conn, ~p"/auth/google?#{%{pending_actions: payload}}")
     stored = get_session(oauth, :oauth_pending_actions) |> Jason.decode!()
     assert stored["votes"] == %{}
     refute Map.has_key?(stored, "reconsideration")
+    refute Map.has_key?(stored, "council")
+    assert stored["delegate_ids"] == []
   end
 end

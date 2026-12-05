@@ -71,6 +71,12 @@ defmodule YouCongressWeb.UserAuth do
   #     end
   #
   defp renew_session(conn) do
+    # Rotate CSRF state along with authentication and seed the new session now.
+    # Otherwise concurrent pages after login each generate their own token and
+    # the last session cookie invalidates forms already shown in another page.
+    Plug.CSRFProtection.delete_csrf_token()
+    Plug.CSRFProtection.get_csrf_token()
+
     conn
     |> configure_session(renew: true)
     |> clear_session()
@@ -140,7 +146,12 @@ defmodule YouCongressWeb.UserAuth do
     allowed_paths =
       ~w(/account/age /account/voting/withdraw /sign_up /log_out /terms /privacy-policy /faq /settings /settings/account-data.json)
 
-    if user && !Accounts.adult_confirmed?(user) && conn.request_path not in allowed_paths do
+    mailbox? =
+      conn.request_path == "/dev/mailbox" ||
+        String.starts_with?(conn.request_path, "/dev/mailbox/")
+
+    if user && !Accounts.adult_confirmed?(user) && conn.request_path not in allowed_paths &&
+         !mailbox? do
       conn
       |> put_session(:age_return_to, ReturnTo.sanitize(current_path(conn)))
       |> redirect(to: ~p"/account/age")
