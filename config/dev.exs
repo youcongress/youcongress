@@ -85,9 +85,6 @@ config :phoenix, :plug_init_mode, :runtime
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
 
-# Allow local signup and contact forms without Cloudflare credentials.
-config :you_congress, :turnstile_enabled, false
-
 config :phoenix_live_view,
   debug_heex_annotations: true,
   debug_attributes: true
