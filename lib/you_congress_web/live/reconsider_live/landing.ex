@@ -46,6 +46,15 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
           >
             Create a Reconsider page
           </.link>
+          <.link
+            id="reconsider-list-link"
+            href={~p"/reconsider/list"}
+            class="rounded-lg border border-indigo-200 px-5 py-3 text-base font-semibold text-indigo-700"
+          >
+            {if YouCongress.Accounts.admin?(@current_user),
+              do: "All reconsider pages",
+              else: "My reconsider pages"}
+          </.link>
         </div>
       </section>
 

@@ -146,6 +146,11 @@ defmodule YouCongressWeb.Router do
   scope "/", YouCongressWeb do
     pipe_through([:browser, :require_authenticated_user])
 
+    live_session :reconsider_management,
+      on_mount: [{YouCongressWeb.UserAuth, :ensure_authenticated}] do
+      live("/reconsider/list", ReconsiderLive.Index, :index)
+    end
+
     live("/welcome", WelcomeLive.Index, :index)
     live("/p/:slug/add-quote", StatementLive.AddQuote, :add_quote)
 

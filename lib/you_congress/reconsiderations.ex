@@ -58,6 +58,54 @@ defmodule YouCongress.Reconsiderations do
     |> preload_experience()
   end
 
+  @list_page_size 25
+
+  def list_created_reconsiderations(user, page \\ 1)
+
+  def list_created_reconsiderations(%User{} = user, page) do
+    query = created_reconsiderations_query(user)
+    total = Repo.aggregate(query, :count)
+    total_pages = max(div(total + @list_page_size - 1, @list_page_size), 1)
+    page = (normalize_id(page) || 1) |> max(1) |> min(total_pages)
+
+    records =
+      query
+      |> order_by([r], desc: r.inserted_at, desc: r.id)
+      |> limit(@list_page_size)
+      |> offset(^((page - 1) * @list_page_size))
+      |> preload([:creator, :group])
+      |> Repo.all()
+
+    %{records: records, page: page, total_pages: total_pages, total: total}
+  end
+
+  def list_created_reconsiderations(_, _), do: {:error, :forbidden}
+
+  defp created_reconsiderations_query(%User{role: "admin"}), do: Reconsideration
+
+  defp created_reconsiderations_query(%User{author_id: nil}) do
+    from r in Reconsideration, where: false
+  end
+
+  defp created_reconsiderations_query(%User{author_id: author_id}) do
+    from r in Reconsideration, where: r.creator_id == ^author_id
+  end
+
+  def update_group(%User{role: "admin"}, reconsideration_id, group_id) do
+    case maybe_get(Reconsideration, normalize_id(reconsideration_id)) do
+      nil ->
+        {:error, :not_found}
+
+      reconsideration ->
+        reconsideration
+        |> Ecto.Changeset.cast(%{group_id: group_id}, [:group_id])
+        |> Ecto.Changeset.foreign_key_constraint(:group_id)
+        |> Repo.update()
+    end
+  end
+
+  def update_group(_, _, _), do: {:error, :forbidden}
+
   def change_reconsideration(%Reconsideration{} = reconsideration, attrs \\ %{}) do
     Reconsideration.changeset(reconsideration, attrs)
   end
