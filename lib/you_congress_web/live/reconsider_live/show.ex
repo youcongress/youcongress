@@ -717,13 +717,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
       <%= if @show_results do %>
         <section id="reconsider-results" class="space-y-6">
-          <.live_component
-            :if={@completed && @reconsideration.group}
-            module={YouCongressWeb.GroupLive.MembershipComponent}
-            id="reconsider-group-membership"
-            group={@reconsideration.group}
-            current_user={@current_user}
-          />
           <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-6 text-center">
             <p class="text-sm font-semibold uppercase tracking-wide text-indigo-700">
               Community result
@@ -870,6 +863,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               Remove my response and delegations
             </button>
           </div>
+
+          <.live_component
+            :if={@completed && @reconsideration.group}
+            module={YouCongressWeb.GroupLive.MembershipComponent}
+            id="reconsider-group-membership"
+            group={@reconsideration.group}
+            current_user={@current_user}
+          />
         </section>
       <% else %>
         <.dynamic_tag
