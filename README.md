@@ -34,6 +34,7 @@ For port 4006, run `PORT=4006 mix phx.server`. Run migrations before starting a 
 
 - Run `mix check` for formatting, compilation, assets, linting, tests, and security scanning.
 - Run `mix precommit` before committing; it also audits dependencies and checks test coverage. `mix ci` runs the same checks. These commands use the test database; dependency auditing needs network access and Hex 2.5.1 or newer.
+- Run `./scripts/test_all.sh` for dependency auditing, automatic formatting, compilation, asset builds, strict Credo checks, tests with coverage, security scanning, TypeScript checks, and browser tests. Install the browser test dependencies below first; the script stops at the first failed check.
 - Pick an [issue](https://github.com/youcongress/youcongress/issues), or email hector@youcongress.org to help validate quotes.
 
 ## Browser tests

@@ -261,67 +261,7 @@ defmodule YouCongress.Reconsiderations do
   defp persist_response(reconsideration, user, responses, delegate_ids, list_id) do
     saved_responses =
       Enum.map(responses, fn {statement_id, answers} ->
-        previous =
-          Repo.one(
-            from v in Votes.Vote,
-              where: v.statement_id == ^statement_id and v.author_id == ^user.author_id,
-              lock: "FOR UPDATE"
-          )
-
-        # A private Reconsider submission must never change a published position.
-        # Keep that response here, without linking it to a public vote for rollback.
-        vote =
-          unless previous && previous.opinion_id do
-            attrs = %{
-              statement_id: statement_id,
-              answer: answers.after,
-              author_id: user.author_id,
-              user_id: user.id,
-              direct: true
-            }
-
-            # Do not re-query and update a vote created after the privacy check.
-            # An insert conflict rolls back instead of changing a new public vote.
-            result =
-              if previous,
-                do: Votes.update_vote(previous, attrs),
-                else: Votes.create_vote(attrs)
-
-            case result do
-              {:ok, saved_vote} -> saved_vote
-              {:error, reason} -> Repo.rollback(reason)
-            end
-          end
-
-        prior =
-          if vote && previous && previous.direct do
-            previous
-            |> Map.take([
-              :answer,
-              :direct,
-              :twin,
-              :opinion_id,
-              :origin,
-              :cast_by_user_id,
-              :verification_status
-            ])
-            |> Jason.encode!()
-            |> Jason.decode!()
-          end
-
-        %Response{}
-        |> Response.changeset(%{
-          reconsideration_id: reconsideration.id,
-          statement_id: statement_id,
-          author_id: user.author_id,
-          before_answer: answers.before,
-          after_answer: answers.after,
-          cast_vote_id: vote && vote.id,
-          cast_vote_updated_at: vote && vote.updated_at,
-          cast_vote_revision: vote && vote.revision,
-          previous_vote: prior
-        })
-        |> insert_or_rollback()
+        persist_statement_response(reconsideration, user, statement_id, answers)
       end)
 
     {:ok, council} = Councils.ensure(user.author_id)
@@ -384,6 +324,73 @@ defmodule YouCongress.Reconsiderations do
     )
 
     saved_responses
+  end
+
+  defp persist_statement_response(reconsideration, user, statement_id, answers) do
+    previous =
+      Repo.one(
+        from v in Votes.Vote,
+          where: v.statement_id == ^statement_id and v.author_id == ^user.author_id,
+          lock: "FOR UPDATE"
+      )
+
+    vote = persist_response_vote(previous, user, statement_id, answers.after)
+
+    prior =
+      if vote && previous && previous.direct do
+        previous
+        |> Map.take([
+          :answer,
+          :direct,
+          :twin,
+          :opinion_id,
+          :origin,
+          :cast_by_user_id,
+          :verification_status
+        ])
+        |> Jason.encode!()
+        |> Jason.decode!()
+      end
+
+    %Response{}
+    |> Response.changeset(%{
+      reconsideration_id: reconsideration.id,
+      statement_id: statement_id,
+      author_id: user.author_id,
+      before_answer: answers.before,
+      after_answer: answers.after,
+      cast_vote_id: vote && vote.id,
+      cast_vote_updated_at: vote && vote.updated_at,
+      cast_vote_revision: vote && vote.revision,
+      previous_vote: prior
+    })
+    |> insert_or_rollback()
+  end
+
+  defp persist_response_vote(previous, user, statement_id, answer) do
+    # A private Reconsider submission must never change a published position.
+    # Keep that response here, without linking it to a public vote for rollback.
+    unless previous && previous.opinion_id do
+      attrs = %{
+        statement_id: statement_id,
+        answer: answer,
+        author_id: user.author_id,
+        user_id: user.id,
+        direct: true
+      }
+
+      # Do not re-query and update a vote created after the privacy check.
+      # An insert conflict rolls back instead of changing a new public vote.
+      result =
+        if previous,
+          do: Votes.update_vote(previous, attrs),
+          else: Votes.create_vote(attrs)
+
+      case result do
+        {:ok, saved_vote} -> saved_vote
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end
   end
 
   defp remove_submitted_vote(response, user),
