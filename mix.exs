@@ -39,7 +39,9 @@ defmodule YouCongress.MixProject do
     [
       {:bcrypt_elixir, "~> 4.0"},
       {:phoenix, "~> 1.8.17"},
-      {:phoenix_ecto, "~> 4.7"},
+      # Use the upstream Elixir 1.20 xref fix until it is available in a Hex release.
+      {:phoenix_ecto,
+       github: "phoenixframework/phoenix_ecto", ref: "d0b02063159762791982c0d44beff411b61cc5f7"},
       {:ecto_sql, "~> 3.14"},
       {:postgrex, "~> 0.23"},
       {:phoenix_html, "~> 4.4"},

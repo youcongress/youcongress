@@ -385,7 +385,11 @@ defmodule YouCongress.AuthorsTest do
 
       statement = statement_fixture()
       duplicate_vote = vote_fixture(%{author_id: duplicate.id, statement_id: statement.id})
-      linked_user = user_for_author(duplicate)
+
+      linked_user =
+        user_fixture()
+        |> Ecto.Changeset.change(author_id: duplicate.id)
+        |> Repo.update!()
 
       delegate = author_fixture()
       deleguee = author_fixture()
