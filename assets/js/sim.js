@@ -1,4 +1,4 @@
-// Vendored locally from https://cdn.jsdelivr.net/npm/chart.js@4.6.2 (MIT).
+// Vendored locally from https://cdn.jsdelivr.net/npm/chart.js@4.6.3 (MIT).
 // Keeping the dependency local removes the cdn.jsdelivr.net script allowance
 // from the Content Security Policy.
 import Chart from "../vendor/chart.umd";
