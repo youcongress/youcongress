@@ -6,6 +6,7 @@ export { expect };
 export type Seed = {
   email: string;
   creatorEmail: string;
+  adminEmail: string;
   password: string;
   statement: { id: number; title: string; path: string };
   person: { id: number; name: string; path: string };

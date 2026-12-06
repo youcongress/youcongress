@@ -34,7 +34,13 @@ creator =
     username: "e2ecreator"
   })
 
-for account <- [user, creator] do
+admin =
+  AccountsFixtures.admin_fixture(%{email: "admin@example.test", password: password}, %{
+    name: "E2E Admin",
+    username: "e2eadmin"
+  })
+
+for account <- [user, creator, admin] do
   account |> YouCongress.Accounts.User.password_changeset(%{password: password}) |> Repo.update!()
 end
 
@@ -74,6 +80,7 @@ File.write!(
   Jason.encode!(%{
     email: user.email,
     creatorEmail: creator.email,
+    adminEmail: admin.email,
     password: password,
     statement: %{id: statement.id, title: statement.title, path: "/p/#{statement.slug}"},
     person: %{id: person.id, name: person.name, path: "/a/#{person.id}"},

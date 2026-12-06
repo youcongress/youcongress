@@ -85,7 +85,8 @@ defmodule YouCongress.Reconsiderations do
     statements = records_in_order(Statement, statement_ids)
     delegates = records_in_order(Author, delegate_ids)
 
-    with :ok <- validate_statement_count(statements),
+    with :ok <- authorize_group_link(user, attrs),
+         :ok <- validate_statement_count(statements),
          true <- length(statements) == length(statement_ids),
          true <- length(delegates) == length(delegate_ids) do
       attrs =
@@ -134,6 +135,16 @@ defmodule YouCongress.Reconsiderations do
     else
       false -> {:error, "One or more statements or people could not be found."}
       {:error, _reason} = error -> error
+    end
+  end
+
+  defp authorize_group_link(user, attrs) do
+    group_id = Map.get(attrs, "group_id", Map.get(attrs, :group_id))
+
+    if group_id in [nil, ""] or YouCongress.Accounts.admin?(user) do
+      :ok
+    else
+      {:error, "Only admins can link a group."}
     end
   end
 
@@ -597,6 +608,7 @@ defmodule YouCongress.Reconsiderations do
     reconsideration =
       Repo.preload(reconsideration,
         creator: [],
+        group: [],
         reconsideration_statements: statement_query,
         delegates: delegate_query
       )

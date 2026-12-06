@@ -24,6 +24,7 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
     field :hide_creator_attribution, :boolean, default: false
     field :published, :boolean, default: true
 
+    belongs_to :group, YouCongress.Groups.Group
     belongs_to :creator, Author
     has_many :reconsideration_statements, ReconsiderationStatement
     has_many :delegates, Delegate
@@ -43,6 +44,7 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
       :content_type,
       :hide_creator_attribution,
       :creator_id,
+      :group_id,
       :published
     ])
     |> validate_required([:title, :slug, :content_url, :content_type, :creator_id])
@@ -52,6 +54,7 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
     |> validate_content_url()
     |> unique_constraint(:slug)
     |> foreign_key_constraint(:creator_id)
+    |> foreign_key_constraint(:group_id)
   end
 
   defp validate_content_url(changeset) do

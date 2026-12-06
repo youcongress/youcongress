@@ -27,6 +27,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     form =
       to_form(
         %{
+          "group_id" => "",
           "title" => "",
           "description" => "",
           "content_url" => "",
@@ -42,6 +43,14 @@ defmodule YouCongressWeb.ReconsiderLive.New do
      socket
      |> assign(:page_title, "Create a Reconsider page")
      |> assign(:maximum_statements, @maximum_statements)
+     |> assign(:can_link_group, YouCongress.Accounts.admin?(socket.assigns.current_user))
+     |> assign(
+       :groups,
+       if(YouCongress.Accounts.admin?(socket.assigns.current_user),
+         do: YouCongress.Groups.list_groups(),
+         else: []
+       )
+     )
      |> assign(:form, form)
      |> assign(:error_message, nil)
      |> assign(:selected_statements, [])
@@ -338,6 +347,13 @@ defmodule YouCongressWeb.ReconsiderLive.New do
           {@error_message}
         </div>
 
+        <.input
+          :if={@can_link_group}
+          field={@form[:group_id]}
+          type="select"
+          label="Group"
+          options={[{"No group", ""} | Enum.map(@groups, &{&1.name, &1.id})]}
+        />
         <.input field={@form[:title]} type="text" label="Title" required />
         <.input
           field={@form[:description]}

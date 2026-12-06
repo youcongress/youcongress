@@ -128,6 +128,8 @@ defmodule YouCongressWeb.Router do
       live("/p/:slug/edit", StatementLive.Show, :edit)
       live("/p/:slug/show/edit", StatementLive.Show, :edit)
 
+      live("/groups/new", GroupLive.New, :new)
+
       live("/authors", AuthorLive.Index, :index)
       live("/authors/new", AuthorLive.Index, :new)
       live("/authors/:id/edit", AuthorLive.Show, :edit)
@@ -260,6 +262,7 @@ defmodule YouCongressWeb.Router do
   scope "/", YouCongressWeb do
     pipe_through(:browser)
 
+    live("/groups/:slug", GroupLive.Show, :show)
     live("/@:username", AuthorLive.Show, :show)
   end
 end
