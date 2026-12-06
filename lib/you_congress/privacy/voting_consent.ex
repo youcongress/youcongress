@@ -46,11 +46,16 @@ defmodule YouCongress.Privacy.VotingConsent do
   def with_consent(%User{id: id}, fun) do
     Repo.transaction(fn ->
       user = lock_user(id)
-      unless accepted?(user), do: Repo.rollback(:voting_consent_required)
 
-      case fun.() do
-        {:error, reason} -> Repo.rollback(reason)
-        result -> result
+      if accepted?(user) do
+        case fun.() do
+          {:error, reason} -> Repo.rollback(reason)
+          result -> result
+        end
+      else
+        # No writes have run. A rollback here would also abort an enclosing
+        # vote transaction when a refresh skips a follower without consent.
+        {:error, :voting_consent_required}
       end
     end)
     |> unwrap()

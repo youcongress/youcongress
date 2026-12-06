@@ -458,6 +458,56 @@ defmodule YouCongress.VotesTest do
       end)
     end
 
+    test "casting and changing a vote skips followers with expired consent" do
+      voter = user_fixture()
+      expired_follower = user_fixture()
+      active_follower = user_fixture()
+      statement = statement_fixture()
+
+      for follower <- [expired_follower, active_follower] do
+        delegation_fixture(%{deleguee_id: follower.author_id, delegate_id: voter.author_id})
+      end
+
+      # Existing delegations can outlive the version of consent they were created under.
+      expired_follower
+      |> Ecto.Changeset.change(voting_consent_version: "private-voting-2026-12-04")
+      |> Repo.update!()
+
+      Oban.Testing.with_testing_mode(:manual, fn ->
+        assert {:ok, vote} =
+                 Votes.create_vote(voter, %{
+                   author_id: voter.author_id,
+                   statement_id: statement.id,
+                   answer: :for
+                 })
+
+        for answer <- [:against, :abstain, :for] do
+          assert {:ok, updated} = Votes.update_vote(voter, vote, %{answer: answer})
+          assert updated.answer == answer
+          assert Repo.reload!(vote).answer == answer
+          assert Repo.reload!(vote).verification_status == :endorsed
+        end
+
+        assert_enqueued(
+          worker: RefreshAuthorStatementDelegatedVotesWorker,
+          args: %{"author_id" => active_follower.author_id, "statement_id" => statement.id}
+        )
+
+        refute_enqueued(
+          worker: RefreshAuthorStatementDelegatedVotesWorker,
+          args: %{"author_id" => expired_follower.author_id, "statement_id" => statement.id}
+        )
+
+        refute Repo.get_by(YouCongress.Councils.Decision,
+                 author_id: expired_follower.author_id,
+                 statement_id: statement.id
+               )
+
+        assert YouCongress.TrustNetwork.notifications(expired_follower) == []
+        assert YouCongress.TrustNetwork.notifications(active_follower) != []
+      end)
+    end
+
     test "update_vote/2 with invalid data returns error changeset" do
       vote = vote_fixture()
       assert {:error, %Ecto.Changeset{}} = Votes.update_vote(vote, @invalid_attrs)

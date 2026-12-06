@@ -6,6 +6,33 @@ defmodule YouCongress.Privacy.VotingConsentTest do
   alias YouCongress.{Accounts, PendingActions, Reconsiderations, Repo, Votes}
   alias YouCongress.Privacy.{AccountExport, VotingConsent, VotingConsentReceipt}
 
+  test "declining consent before the callback leaves an enclosing transaction usable" do
+    user = user_fixture(%{voting_consented_at: nil})
+
+    assert {:ok, :continued} =
+             Repo.transaction(fn ->
+               assert {:error, :voting_consent_required} =
+                        VotingConsent.with_author_consent(user.author_id, fn ->
+                          flunk("must not run without consent")
+                        end)
+
+               assert Repo.get!(Accounts.User, user.id)
+               :continued
+             end)
+  end
+
+  test "an error after a consented callback writes still rolls back those writes" do
+    user = user_fixture()
+
+    assert {:error, :failed} =
+             VotingConsent.with_consent(user, fn ->
+               Repo.update!(Ecto.Changeset.change(user, voting_consent_version: "changed"))
+               {:error, :failed}
+             end)
+
+    assert Repo.reload!(user).voting_consent_version == VotingConsent.version()
+  end
+
   test "only an explicit, current-version choice records consent and acceptance is idempotent" do
     user = user_fixture(%{voting_consented_at: nil})
 
