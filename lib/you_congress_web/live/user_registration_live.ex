@@ -28,7 +28,6 @@ defmodule YouCongressWeb.UserRegistrationLive do
       data-reload-on-login={@reload_on_login}
     >
       <%= if @step == :enter_email do %>
-        <p class="mt-4 text-sm text-zinc-600">Participation is for adults (18+).</p>
         <%= unless @embedded do %>
           <div class="mt-6 space-y-3">
             <.link

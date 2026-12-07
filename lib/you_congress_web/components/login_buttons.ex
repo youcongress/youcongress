@@ -26,7 +26,6 @@ defmodule YouCongressWeb.Components.LoginButtons do
 
     ~H"""
     <div class={@class}>
-      <p class="mb-2 text-sm text-zinc-600">Participation is for adults (18+).</p>
       <div class="flex flex-wrap gap-2">
         <.link
           href={@google_href}
