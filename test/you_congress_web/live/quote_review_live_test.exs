@@ -84,10 +84,7 @@ defmodule YouCongressWeb.QuoteReviewLiveTest do
       assert has_element?(view, "button", "Edit")
     end
 
-    @tag :skip
     test "edits a quote", %{conn: conn} do
-      # This test needs debugging - form submission isn't updating the database
-      # The edit mode functionality works (can enter/exit) but save needs investigation
       conn = log_in_as_admin(conn)
 
       opinion =
@@ -104,26 +101,21 @@ defmodule YouCongressWeb.QuoteReviewLiveTest do
       |> element("button", "Edit")
       |> render_click()
 
-      # Submit the form with updated content
-      html =
-        view
-        |> form(
-          "form",
-          %{
-            "quote_id" => opinion.id,
-            "opinion" => %{
-              "content" => "Updated quote",
-              "date" => "2020-01-01",
-              "date_precision" => "year",
-              "source_url" => "http://example.com/updated"
-            }
-          }
-        )
-        |> render_submit()
+      view
+      |> form(~s(form[phx-submit="save"]),
+        opinion: %{
+          content: "Updated quote",
+          date: "2020-01-01",
+          date_precision: "year",
+          source_url: "http://example.com/updated"
+        }
+      )
+      |> render_submit()
 
+      html = render(view)
       assert html =~ "Quote updated successfully"
+      assert has_element?(view, "div", "Updated quote")
 
-      # Check database was actually updated
       updated = Opinions.get_opinion!(opinion.id)
       assert updated.content == "Updated quote"
       assert updated.date == ~D[2020-01-01]
