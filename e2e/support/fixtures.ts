@@ -46,8 +46,16 @@ export async function emailLink(email: string, route = '/log_in/magic-link/', pr
 }
 
 export async function signUp(page: Page, returnTo = '/settings') {
+  await page.goto('/sign_up?return_to=/explore');
+  const account = await completeEmailSignup(page);
+  await expect(page).toHaveURL('/explore');
+  await live(page, returnTo);
+  return account;
+}
+
+export async function completeEmailSignup(page: Page) {
   const email = `e2e-${randomUUID()}@example.test`;
-  await live(page, '/sign_up?return_to=/explore');
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await page.getByLabel('Name', { exact: true }).fill('Browser Test Member');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue with email' }).click();
@@ -58,8 +66,6 @@ export async function signUp(page: Page, returnTo = '/settings') {
   await expect(page).toHaveURL(/\/account\/age/);
   await page.getByRole('checkbox', { name: 'I am 18 or over.' }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page).toHaveURL('/explore');
-  await live(page, returnTo);
   return { email, link };
 }
 
@@ -74,6 +80,10 @@ export async function logIn(page: Page, seed: Seed, email = seed.email, returnTo
 
 export async function enableVoting(page: Page, returnTo: string) {
   await page.goto(`/account/voting?return_to=${encodeURIComponent(returnTo)}`);
+  await acceptVotingConsent(page, returnTo);
+}
+
+export async function acceptVotingConsent(page: Page, returnTo: string) {
   await page.locator('#voting-consent-checkbox').check();
   await page.getByRole('button', { name: 'Enable voting', exact: true }).click();
   await expect(page).toHaveURL(returnTo);
