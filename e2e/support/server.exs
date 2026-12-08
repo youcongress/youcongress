@@ -20,6 +20,9 @@ Repo.query!("TRUNCATE TABLE #{quoted_tables} RESTART IDENTITY CASCADE")
 File.rm_rf!("tmp/playwright")
 File.mkdir_p!("tmp/playwright/mailbox")
 
+# Restore the default Council halls created by migrations before parallel requests.
+YouCongress.Councils.default_lists()
+
 password = "playwright-password-123"
 
 user =
@@ -49,6 +52,11 @@ end
 statement =
   StatementsFixtures.statement_fixture(%{
     title: "Cities should plant more trees on public streets"
+  })
+
+private_vote_statement =
+  StatementsFixtures.statement_fixture(%{
+    title: "Cities should offer free transit on weekends"
   })
 
 person =
@@ -83,6 +91,7 @@ File.write!(
     adminEmail: admin.email,
     password: password,
     statement: %{id: statement.id, title: statement.title, path: "/p/#{statement.slug}"},
+    privateVoteStatementPath: "/p/#{private_vote_statement.slug}",
     person: %{id: person.id, name: person.name, path: "/a/#{person.id}"},
     reconsiderPath: "/@e2ecreator/r/#{reconsideration.slug}"
   })

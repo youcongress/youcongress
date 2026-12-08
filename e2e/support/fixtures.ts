@@ -9,6 +9,7 @@ export type Seed = {
   adminEmail: string;
   password: string;
   statement: { id: number; title: string; path: string };
+  privateVoteStatementPath: string;
   person: { id: number; name: string; path: string };
   reconsiderPath: string;
 };
