@@ -13,11 +13,13 @@ defmodule YouCongress.Reconsiderations do
   alias YouCongress.Authors
   alias YouCongress.Authors.Author
   alias YouCongress.Councils
+  alias YouCongress.Opinions
   alias YouCongress.Opinions.Opinion
 
   alias YouCongress.Reconsiderations.{
     Delegate,
     DelegateSelection,
+    PublicOpinions,
     Reconsideration,
     ReconsiderationStatement,
     Response
@@ -277,7 +279,7 @@ defmodule YouCongress.Reconsiderations do
   def remove_response(%Reconsideration{} = reconsideration, %User{} = user) do
     Repo.transaction(fn ->
       # Publication, deletion, and consent withdrawal also lock this user row.
-      Repo.one!(from u in User, where: u.id == ^user.id, select: u.id, lock: "FOR UPDATE")
+      user = Repo.one!(from u in User, where: u.id == ^user.id, lock: "FOR UPDATE")
       responses = responses_for_author(reconsideration.id, user.author_id)
 
       if responses == [], do: Repo.rollback(:not_submitted)
@@ -295,7 +297,7 @@ defmodule YouCongress.Reconsiderations do
             selection.participant_author_id == ^user.author_id
       )
 
-    Enum.each(responses, &remove_submitted_vote(&1, user))
+    Enum.each(responses, &remove_statement_response(&1, user))
 
     selections
     |> Repo.all()
@@ -388,7 +390,8 @@ defmodule YouCongress.Reconsiderations do
           lock: "FOR UPDATE"
       )
 
-    vote = persist_response_vote(previous, user, statement_id, answers.after)
+    opinion = publish_comment(user, statement_id, answers.comment)
+    vote = persist_response_vote(previous, user, statement_id, answers.after, opinion)
 
     prior =
       if vote && previous && previous.direct do
@@ -400,7 +403,8 @@ defmodule YouCongress.Reconsiderations do
           :opinion_id,
           :origin,
           :cast_by_user_id,
-          :verification_status
+          :verification_status,
+          :revision
         ])
         |> Jason.encode!()
         |> Jason.decode!()
@@ -413,6 +417,7 @@ defmodule YouCongress.Reconsiderations do
       author_id: user.author_id,
       before_answer: answers.before,
       after_answer: answers.after,
+      published_opinion_id: opinion && opinion.id,
       cast_vote_id: vote && vote.id,
       cast_vote_updated_at: vote && vote.updated_at,
       cast_vote_revision: vote && vote.revision,
@@ -421,16 +426,26 @@ defmodule YouCongress.Reconsiderations do
     |> insert_or_rollback()
   end
 
-  defp persist_response_vote(previous, user, statement_id, answer) do
-    # A private Reconsider submission must never change a published position.
-    # Keep that response here, without linking it to a public vote for rollback.
-    unless previous && previous.opinion_id do
+  defp publish_comment(_user, _statement_id, nil), do: nil
+
+  defp publish_comment(user, statement_id, content) do
+    case PublicOpinions.create(user, statement_id, content) do
+      {:ok, opinion} -> opinion
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp persist_response_vote(previous, user, statement_id, answer, opinion) do
+    # Keep a private response separate from the author's existing public position.
+    unless is_nil(opinion) && previous && previous.opinion_id do
       attrs = %{
         statement_id: statement_id,
         answer: answer,
         author_id: user.author_id,
         user_id: user.id,
-        direct: true
+        opinion_id: opinion && opinion.id,
+        direct: true,
+        twin: false
       }
 
       # Do not re-query and update a vote created after the privacy check.
@@ -447,8 +462,53 @@ defmodule YouCongress.Reconsiderations do
     end
   end
 
-  defp remove_submitted_vote(response, user),
-    do: Votes.restore_response_vote(response, user.author_id)
+  defp remove_statement_response(response, user) do
+    case Votes.restore_response_vote(response, user) do
+      {:ok, vote} -> record_restored_vote(response.previous_vote, vote)
+      {:error, reason} -> Repo.rollback(reason)
+    end
+
+    remove_published_opinion(response)
+  end
+
+  # A newer Reconsider can temporarily replace an earlier one's public vote.
+  # Give the earlier response the new revision when that vote is restored.
+  defp record_restored_vote(
+         %{"opinion_id" => opinion_id, "revision" => revision},
+         %Votes.Vote{opinion_id: opinion_id} = vote
+       )
+       when not is_nil(opinion_id) do
+    from(r in Response,
+      where:
+        r.published_opinion_id == ^opinion_id and r.cast_vote_id == ^vote.id and
+          r.cast_vote_revision == ^revision
+    )
+    |> Repo.update_all(
+      set: [cast_vote_revision: vote.revision, cast_vote_updated_at: vote.updated_at]
+    )
+  end
+
+  defp record_restored_vote(_previous_vote, _vote), do: :ok
+
+  defp remove_published_opinion(%Response{published_opinion_id: nil}), do: :ok
+
+  defp remove_published_opinion(response) do
+    if opinion =
+         Repo.get_by(Opinion, id: response.published_opinion_id, author_id: response.author_id) do
+      # Skip this vote if a later Reconsider still has it in its undo history.
+      from(r in Response,
+        where:
+          r.author_id == ^response.author_id and r.statement_id == ^response.statement_id and
+            fragment("?->>'opinion_id' = ?", r.previous_vote, ^to_string(opinion.id))
+      )
+      |> Repo.update_all(set: [previous_vote: response.previous_vote])
+
+      case Opinions.delete_opinion(opinion) do
+        {:ok, _} -> :ok
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end
+  end
 
   @doc false
   def erase_private_participation(%User{} = user) do
@@ -768,9 +828,8 @@ defmodule YouCongress.Reconsiderations do
     responses
     |> Enum.reduce_while({:ok, []}, fn {statement_id, answers}, {:ok, acc} ->
       with id when is_integer(id) <- normalize_id(statement_id),
-           {:ok, before_answer} <- normalize_answer(answers["before"] || answers[:before]),
-           {:ok, after_answer} <- normalize_answer(answers["after"] || answers[:after]) do
-        {:cont, {:ok, [{id, %{before: before_answer, after: after_answer}} | acc]}}
+           {:ok, answers} <- normalize_statement_response(answers) do
+        {:cont, {:ok, [{id, answers} | acc]}}
       else
         _ -> {:halt, {:error, :invalid_answers}}
       end
@@ -782,6 +841,27 @@ defmodule YouCongress.Reconsiderations do
   end
 
   defp normalize_responses(_), do: {:error, :invalid_answers}
+
+  defp normalize_statement_response(answers) when is_map(answers) do
+    with {:ok, before_answer} <- normalize_answer(answers["before"] || answers[:before]),
+         {:ok, after_answer} <- normalize_answer(answers["after"] || answers[:after]),
+         {:ok, comment} <- normalize_comment(answers["comment"] || answers[:comment]) do
+      {:ok, %{before: before_answer, after: after_answer, comment: comment}}
+    end
+  end
+
+  defp normalize_statement_response(_), do: {:error, :invalid_answers}
+
+  defp normalize_comment(nil), do: {:ok, nil}
+
+  defp normalize_comment(comment) when is_binary(comment) do
+    case String.trim(comment) do
+      "" -> {:ok, nil}
+      trimmed -> {:ok, trimmed}
+    end
+  end
+
+  defp normalize_comment(_), do: {:error, :invalid_answers}
 
   defp validate_response_statements(responses, statement_ids) do
     response_ids = responses |> Enum.map(&elem(&1, 0)) |> MapSet.new()

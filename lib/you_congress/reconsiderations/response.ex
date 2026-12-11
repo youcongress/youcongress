@@ -5,6 +5,7 @@ defmodule YouCongress.Reconsiderations.Response do
   import Ecto.Changeset
 
   alias YouCongress.Authors.Author
+  alias YouCongress.Opinions.Opinion
   alias YouCongress.Reconsiderations.Reconsideration
   alias YouCongress.Statements.Statement
 
@@ -19,6 +20,7 @@ defmodule YouCongress.Reconsiderations.Response do
     belongs_to :reconsideration, Reconsideration
     belongs_to :statement, Statement
     belongs_to :author, Author
+    belongs_to :published_opinion, Opinion
 
     timestamps()
   end
@@ -29,6 +31,7 @@ defmodule YouCongress.Reconsiderations.Response do
       :reconsideration_id,
       :statement_id,
       :author_id,
+      :published_opinion_id,
       :cast_vote_id,
       :cast_vote_updated_at,
       :cast_vote_revision,
@@ -46,5 +49,7 @@ defmodule YouCongress.Reconsiderations.Response do
     |> unique_constraint([:reconsideration_id, :statement_id, :author_id],
       name: :reconsideration_responses_campaign_statement_author_index
     )
+    |> unique_constraint(:published_opinion_id)
+    |> foreign_key_constraint(:published_opinion_id)
   end
 end

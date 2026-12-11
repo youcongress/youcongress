@@ -9,6 +9,7 @@ defmodule YouCongress.ReconsiderationsTest do
   alias YouCongress.Accounts
   alias YouCongress.Authors
   alias YouCongress.Delegations
+  alias YouCongress.Opinions
   alias YouCongress.Reconsiderations
   alias YouCongress.Votes
 
@@ -649,14 +650,21 @@ defmodule YouCongress.ReconsiderationsTest do
     {:ok, _} = YouCongress.Councils.add_member(user, context.delegate.id)
 
     responses = %{
-      to_string(context.first_statement.id) => %{"before" => "against", "after" => "for"},
+      to_string(context.first_statement.id) => %{
+        "before" => "against",
+        "after" => "for",
+        "comment" => "I changed my mind after reading."
+      },
       to_string(context.second_statement.id) => %{"before" => "against", "after" => "for"}
     }
 
-    {:ok, _} =
+    {:ok, saved} =
       Reconsiderations.submit_response(context.reconsideration, user, responses, [
         context.delegate.id
       ])
+
+    published_response = Enum.find(saved, &(&1.statement_id == context.first_statement.id))
+    assert Opinions.get_opinion(published_response.published_opinion_id)
 
     {:ok, _} =
       Votes.create_or_update(%{
@@ -669,10 +677,71 @@ defmodule YouCongress.ReconsiderationsTest do
 
     {:ok, _} = Reconsiderations.remove_response(context.reconsideration, user)
 
-    assert Votes.get_by(author_id: user.author_id, statement_id: context.first_statement.id).answer ==
-             :abstain
+    assert %{answer: :abstain, opinion_id: nil} =
+             Votes.get_by(author_id: user.author_id, statement_id: context.first_statement.id)
+
+    refute Opinions.get_opinion(published_response.published_opinion_id)
 
     assert context.delegate.id in YouCongress.Councils.delegate_ids(user.author_id)
+  end
+
+  test "removing overlapping Reconsider responses deletes only their own opinions", context do
+    statement_id = context.first_statement.id
+
+    {:ok, other_page} =
+      Reconsiderations.create_reconsideration(
+        context.creator,
+        %{
+          "title" => "Another reconsideration of the same statement",
+          "content_url" => "https://example.com/another",
+          "content_type" => "article"
+        },
+        [statement_id],
+        []
+      )
+
+    for remove_first_page_first? <- [true, false] do
+      user = user_fixture()
+
+      original =
+        YouCongress.VotesFixtures.public_vote_fixture(%{
+          author_id: user.author_id,
+          statement_id: statement_id,
+          answer: :abstain
+        })
+
+      first_answers = %{
+        statement_id => %{"before" => "abstain", "after" => "for", "comment" => "First page"},
+        context.second_statement.id => %{"before" => "for", "after" => "for"}
+      }
+
+      {:ok, responses} =
+        Reconsiderations.submit_response(context.reconsideration, user, first_answers, [])
+
+      first_response = Enum.find(responses, &(&1.statement_id == statement_id))
+
+      second_answers = %{
+        statement_id => %{"before" => "for", "after" => "against", "comment" => "Second page"}
+      }
+
+      {:ok, [second_response]} =
+        Reconsiderations.submit_response(other_page, user, second_answers, [])
+
+      first = {context.reconsideration, first_response}
+      second = {other_page, second_response}
+
+      [{removed_page, removed_response}, {remaining_page, remaining_response}] =
+        if remove_first_page_first?, do: [first, second], else: [second, first]
+
+      assert {:ok, :removed} = Reconsiderations.remove_response(removed_page, user)
+      refute Opinions.get_opinion(removed_response.published_opinion_id)
+      assert Votes.get_vote!(original.id).opinion_id == remaining_response.published_opinion_id
+
+      assert {:ok, :removed} = Reconsiderations.remove_response(remaining_page, user)
+      refute Opinions.get_opinion(remaining_response.published_opinion_id)
+      assert Votes.get_vote!(original.id).opinion_id == original.opinion_id
+      assert Votes.get_vote!(original.id).answer == :abstain
+    end
   end
 
   test "removing a response restores the previous inferred position's provenance", context do

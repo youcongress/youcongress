@@ -99,7 +99,6 @@ defmodule YouCongressWeb.GroupLiveTest do
     path = "/@#{reconsideration.creator.username}/r/#{reconsideration.slug}"
     {:ok, preview, _} = live(log_in_user(conn, admin), path <> "?results=true")
     refute has_element?(preview, "#reconsider-group-membership")
-    refute has_element?(preview, "#reconsider-comment-forms")
     assert has_element?(preview, "#reconsider-public-opinions")
     user = user_fixture()
     conn = log_in_user(build_conn(), user)
@@ -115,10 +114,9 @@ defmodule YouCongressWeb.GroupLiveTest do
 
     assert has_element?(
              view,
-             "#reconsider-group-membership + #reconsider-opinions #reconsider-comment-forms"
+             "#reconsider-group-membership + #reconsider-opinions #reconsider-public-opinions"
            )
 
-    assert has_element?(view, "#reconsider-comment-forms + #reconsider-public-opinions")
     view |> element("#reconsider-group-membership button", "Join group") |> render_click()
     assert Groups.member?(user, group)
     {:ok, view, _} = live(conn, path)

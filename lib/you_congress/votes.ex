@@ -587,24 +587,55 @@ defmodule YouCongress.Votes do
   end
 
   @doc false
-  def restore_response_vote(response, author_id) do
+  def restore_response_vote(response, %User{} = user) do
     Repo.transaction(fn ->
       vote =
         Repo.one(
           from v in Vote,
-            where: v.author_id == ^author_id and v.statement_id == ^response.statement_id,
+            where: v.author_id == ^user.author_id and v.statement_id == ^response.statement_id,
             lock: "FOR UPDATE"
         )
 
-      if vote && vote.id == response.cast_vote_id && vote.revision == response.cast_vote_revision do
-        restore_saved_response_vote(vote, response.previous_vote)
+      case revert_response_vote(vote, response, user) do
+        {:ok, vote} -> vote
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end
 
-  defp restore_saved_response_vote(vote, nil), do: delete_vote(vote)
+  defp revert_response_vote(nil, _response, _user), do: {:ok, nil}
 
-  defp restore_saved_response_vote(vote, saved) do
+  defp revert_response_vote(vote, response, user) do
+    cond do
+      vote.id == response.cast_vote_id && vote.revision == response.cast_vote_revision ->
+        restore_saved_response_vote(vote, response.previous_vote, user)
+
+      response.published_opinion_id && vote.opinion_id == response.published_opinion_id ->
+        # A later vote edit can still point at the opinion about to be deleted.
+        if YouCongress.Privacy.VotingConsent.accepted?(user),
+          do: update_vote(vote, %{opinion_id: nil}),
+          else: delete_response_vote(vote)
+
+      true ->
+        {:ok, nil}
+    end
+  end
+
+  defp restore_saved_response_vote(vote, nil, _user), do: delete_response_vote(vote)
+
+  defp restore_saved_response_vote(vote, saved, user) do
+    if restorable_response_vote?(saved["opinion_id"], user),
+      do: apply_saved_response_vote(vote, saved),
+      else: delete_response_vote(vote)
+  end
+
+  defp restorable_response_vote?(nil, user), do: YouCongress.Privacy.VotingConsent.accepted?(user)
+
+  defp restorable_response_vote?(opinion_id, user) do
+    Repo.exists?(from o in Opinion, where: o.id == ^opinion_id and o.author_id == ^user.author_id)
+  end
+
+  defp apply_saved_response_vote(vote, saved) do
     # Only the server's saved pre-response record reaches this path. Restoring
     # provenance must not turn previously inferred evidence into a self-cast vote.
     vote
@@ -612,6 +643,10 @@ defmodule YouCongress.Votes do
     |> Ecto.Changeset.put_change(:revision, vote.revision + 1)
     |> Repo.update()
     |> maybe_refresh_vote_side_effects_after_update(vote)
+  end
+
+  defp delete_response_vote(vote) do
+    with {:ok, _} <- delete_vote(vote), do: {:ok, nil}
   end
 
   @doc """

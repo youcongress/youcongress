@@ -12,6 +12,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongressWeb.SEO
 
   @answers [:for, :abstain, :against]
+  @empty_response_params %{"answers" => %{}, "delegate_ids" => []}
   @search_limit 8
   @minimum_query_length 2
 
@@ -32,7 +33,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:can_manage_reconsideration, manager?(current_user, reconsideration))
       |> assign(:return_to, return_to)
       |> assign(:answers, @answers)
-      |> assign(:form_params, %{"answers" => %{}, "delegate_ids" => []})
+      |> assign(:form_params, @empty_response_params)
       |> assign(:delegate_query, "")
       |> assign(:delegate_results, [])
       |> assign(:delegate_selected_index, 0)
@@ -269,6 +270,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         {:noreply,
          socket
          |> put_flash(:info, "Your response and delegations have been removed.")
+         |> assign(
+           form_params: @empty_response_params,
+           selected_extra_delegates: [],
+           new_people: []
+         )
          |> assign_participation()}
 
       {:error, :not_submitted} ->
@@ -330,6 +336,23 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
          socket
          |> assign(:form_params, params)
          |> assign(:new_person_error, message)}
+
+      {:error, {:invalid_opinion, statement_id, changeset}} ->
+        title =
+          Enum.find(socket.assigns.reconsideration.reconsideration_statements, fn item ->
+            item.statement_id == statement_id
+          end).statement_title
+
+        {:noreply,
+         socket
+         |> assign(:form_params, params)
+         |> put_flash(:error, "The comment on “#{title}” #{changeset_error(changeset)}.")}
+
+      {:error, :rate_limited} ->
+        {:noreply,
+         socket
+         |> assign(:form_params, params)
+         |> put_flash(:error, "Too many submissions. Please wait before trying again.")}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
@@ -511,6 +534,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
   defp selected_answer(form_params, statement_id, moment) do
     get_in(form_params, ["answers", to_string(statement_id), to_string(moment)])
+  end
+
+  defp drafted_comment(form_params, statement_id) do
+    case selected_answer(form_params, statement_id, :comment) do
+      comment when is_binary(comment) -> comment
+      _ -> ""
+    end
   end
 
   defp available_delegates(reconsideration, nil), do: reconsideration.delegates
@@ -857,18 +887,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </div>
           </div>
 
-          <div :if={@completed} id="reconsider-response-actions" class="pt-2 text-center">
-            <button
-              id="remove-reconsider-response"
-              type="button"
-              phx-click="remove-response"
-              data-confirm="Remove your response and delegations? Your published opinions and their votes will stay public."
-              class="text-sm font-semibold text-red-700 hover:text-red-600 hover:underline"
-            >
-              Remove my response and delegations
-            </button>
-          </div>
-
           <.live_component
             :if={@completed && @reconsideration.group}
             module={YouCongressWeb.GroupLive.MembershipComponent}
@@ -881,9 +899,18 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             id="reconsider-opinions"
             reconsideration_id={@reconsideration.id}
             items={@reconsideration.reconsideration_statements}
-            responses={@personal_responses}
-            user={@current_user}
           />
+          <div :if={@completed} id="reconsider-response-actions" class="pt-2 text-center">
+            <button
+              id="remove-reconsider-response"
+              type="button"
+              phx-click="remove-response"
+              data-confirm="Remove your response and delegations? Any opinions you posted with this response will also be deleted."
+              class="text-sm font-semibold text-red-700 hover:text-red-600 hover:underline"
+            >
+              Remove my response and delegations
+            </button>
+          </div>
         </section>
       <% else %>
         <.dynamic_tag
@@ -951,6 +978,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       class="peer sr-only"
                       type="radio"
                       name={"response[answers][#{item.statement_id}][after]"}
+                      data-reconsider-after-vote
                       value={answer}
                       phx-click={if VotingConsent.accepted?(@current_user), do: "select-answer"}
                       phx-value-statement-id={item.statement_id}
@@ -971,6 +999,33 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                   </label>
                 </div>
               </div>
+            </div>
+            <div
+              data-reconsider-comment-field
+              hidden={is_nil(selected_answer(@form_params, item.statement_id, :after))}
+              class="mt-4 space-y-2"
+            >
+              <label
+                for={"reconsider-comment-#{item.statement_id}"}
+                class="block text-sm font-semibold text-gray-700"
+              >
+                Public comment (optional)
+              </label>
+              <textarea
+                id={"reconsider-comment-#{item.statement_id}"}
+                name={"response[answers][#{item.statement_id}][comment]"}
+                aria-describedby={"reconsider-comment-disclosure-#{item.statement_id}"}
+                data-reconsider-comment
+                rows="3"
+                class="block w-full rounded-md border-gray-300"
+              >{drafted_comment(@form_params, item.statement_id)}</textarea>
+              <p
+                id={"reconsider-comment-disclosure-#{item.statement_id}"}
+                class="text-sm text-gray-600"
+              >
+                Saving with a comment publishes it and your after-vote under your name.
+                Leave it blank to keep your Reconsider vote private.
+              </p>
             </div>
           </fieldset>
 

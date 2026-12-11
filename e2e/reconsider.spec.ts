@@ -5,8 +5,14 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await live(page, seed.reconsiderPath);
   const before = page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`);
   await before.locator('..').click();
+  const comment = page.locator(`#reconsider-comment-${seed.statement.id}`);
+  await expect(comment).toBeHidden();
+  await page.locator(`input[name="response[answers][${seed.statement.id}][after]"][value=for]`).locator('..').click();
+  await comment.fill('My guest draft');
   await page.reload();
   await expect(before).toBeChecked();
+  await expect(comment).toBeVisible();
+  await expect(comment).toHaveValue('My guest draft');
   await expect(page.locator('#reconsider-auth')).toContainText('Sign in to record your response');
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
@@ -25,42 +31,37 @@ test('guests can search for delegates before signing in', async ({ page, seed })
   await expect(page.locator('#selected-extra-delegates')).toHaveCount(0);
 });
 
-test('Reconsider saves before/after answers, shows results, and removes the response', async ({ page, seed }) => {
+test('Reconsider publishes an optional after-vote comment and deletes it with the response', async ({ page, seed }) => {
   await newVoter(page, seed.reconsiderPath);
-  await page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`).locator('..').click();
-  await page.locator(`input[name="response[answers][${seed.statement.id}][after]"][value=for]`).locator('..').click();
-  await page.getByRole('button', { name: 'Save my response' }).click();
-  const response = page.locator(`#your-response-${seed.statement.id}`);
-  await expect(response).toContainText('Before: Against');
-  await expect(response).toContainText('Now: For');
-  await page.reload();
-  await expect(response).toContainText('Before: Against');
-  await expect(response).toContainText('Now: For');
+  const statement = page.locator(`#statement-${seed.statement.id}`);
+  const textarea = statement.getByRole('textbox', { name: 'Public comment (optional)' });
   const comment = `My public opinion ${randomUUID()}`;
-  const form = page.locator(`#publish-opinion-${seed.statement.id}`);
-  await expect(form).toContainText('Your before-vote stays private');
-  await form.getByRole('textbox').fill(comment);
-  await form.getByRole('button', { name: 'Publish comment' }).click();
+  await expect(textarea).toHaveCount(0);
+  await statement.locator('input[name$="[before]"][value=against]').locator('..').click();
+  await expect(textarea).toHaveCount(0);
+  await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await expect(textarea).toBeVisible();
+  await textarea.fill(comment);
+  await page.getByRole('button', { name: 'Save my response' }).click();
+
+  const response = page.locator(`#your-response-${seed.statement.id}`);
   const publicOpinion = page.locator('#reconsider-public-opinions li').filter({ hasText: comment });
-  await expect(publicOpinion).toContainText('For');
-  await expect(form.getByRole('button', { name: 'Update public opinion' })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await form.getByRole('button', { name: 'Delete public opinion' }).click();
-  await expect(form.getByRole('status')).toContainText('Your after-vote is private.');
-  await expect(form.getByRole('textbox')).toHaveValue('');
-  await expect(publicOpinion).toHaveCount(0);
+  await expect(response).toContainText('Before: Against');
   await expect(response).toContainText('Now: For');
-  await form.getByRole('textbox').fill(comment);
-  await form.getByRole('button', { name: 'Publish comment' }).click();
+  await expect(publicOpinion).toContainText('For');
+  await expect(page.getByRole('textbox', { name: 'Public comment (optional)' })).toHaveCount(0);
+
+  await live(page, seed.statement.path);
+  await expect(page.getByText(comment, { exact: true }).first()).toBeVisible();
+  await live(page, seed.reconsiderPath);
   await expect(publicOpinion).toContainText('For');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#remove-reconsider-response').click();
   await expect(page.locator('#reconsider-form')).toBeVisible();
-  await page.reload();
   await expect(response).toHaveCount(0);
   await expect(page.locator('#reconsider-form input[type=radio]:checked')).toHaveCount(0);
   await live(page, seed.statement.path);
-  await expect(page.getByText(comment, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(comment, { exact: true })).toHaveCount(0);
 });
 
 test('creates a Reconsider page with a searchable statement and suggested delegate', async ({ page, seed }) => {
