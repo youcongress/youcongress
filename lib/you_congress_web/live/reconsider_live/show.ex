@@ -8,6 +8,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
+  alias YouCongressWeb.ReconsiderLive.OpinionCount
   alias YouCongressWeb.SEO
 
   @answers [:for, :abstain, :against]
@@ -141,7 +142,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
      |> assign(:new_person_error, nil)}
   end
 
-  def handle_event("search-delegates", %{"delegate_search" => query}, socket) do
+  def handle_event("search-delegates", %{"delegate_search" => query}, socket)
+      when is_binary(query) do
     results =
       if searchable?(query) do
         excluded_ids =
@@ -165,6 +167,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
      |> assign(:delegate_results, results)
      |> assign(:delegate_selected_index, 0)}
   end
+
+  def handle_event("search-delegates", _params, socket), do: {:noreply, socket}
 
   def handle_event("add-delegate", %{"id" => id}, socket) do
     with {:ok, id} <- parse_id(id),
@@ -739,13 +743,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           >
             <% response = @personal_responses[item.statement_id] %>
             <% statement_stat = Enum.find(@stats.statements, &(&1.statement_id == item.statement_id)) %>
-            <h2 class="text-lg font-semibold text-gray-900">
+            <h2 class="flex items-baseline justify-between gap-3 text-lg font-semibold text-gray-900">
               <.link
                 href={~p"/p/#{item.statement.slug}"}
                 class="hover:text-indigo-600 hover:underline"
               >
                 {item.statement_title}
               </.link>
+              <OpinionCount.render count={item.statement.opinions_count} />
             </h2>
 
             <div class="mt-4">
@@ -857,7 +862,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               id="remove-reconsider-response"
               type="button"
               phx-click="remove-response"
-              data-confirm="Remove your response and delegations? This will also remove your current votes on these statements."
+              data-confirm="Remove your response and delegations? Your published opinions and their votes will stay public."
               class="text-sm font-semibold text-red-700 hover:text-red-600 hover:underline"
             >
               Remove my response and delegations
@@ -870,6 +875,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             id="reconsider-group-membership"
             group={@reconsideration.group}
             current_user={@current_user}
+          />
+          <.live_component
+            module={YouCongressWeb.ReconsiderLive.PublicOpinionsComponent}
+            id="reconsider-opinions"
+            reconsideration_id={@reconsideration.id}
+            items={@reconsideration.reconsideration_statements}
+            responses={@personal_responses}
+            user={@current_user}
           />
         </section>
       <% else %>
@@ -891,8 +904,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             id={"statement-#{item.statement_id}"}
             class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
-            <legend class="px-1 text-base font-semibold text-gray-900">
-              {index}. {item.statement_title}
+            <legend class="w-full px-1 text-base font-semibold text-gray-900">
+              <span class="flex items-baseline justify-between gap-3">
+                <span>{index}. {item.statement_title}</span>
+                <OpinionCount.render count={item.statement.opinions_count} />
+              </span>
             </legend>
 
             <div class="mt-4 grid gap-5 md:grid-cols-2">
@@ -1137,7 +1153,12 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               >
                 Search anyone on YouCongress
               </label>
-              <div class="relative">
+              <.dynamic_tag
+                tag_name={if VotingConsent.accepted?(@current_user), do: "div", else: "form"}
+                id="reconsider-delegate-search-container"
+                phx-submit={unless VotingConsent.accepted?(@current_user), do: "search-delegates"}
+                class="relative"
+              >
                 <input
                   id="reconsider-delegate-search"
                   name="delegate_search"
@@ -1153,9 +1174,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                     active_delegate_option_id(@delegate_results, @delegate_selected_index)
                   }
                   phx-change="search-delegates"
-                  phx-keydown="delegate-keydown"
                   phx-debounce="250"
-                  onkeydown="if(['ArrowDown','ArrowUp','Enter','Escape'].includes(event.key)) event.preventDefault()"
                   class="block w-full rounded-lg border-0 px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm"
                 />
 
@@ -1189,7 +1208,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                     </span>
                   </button>
                 </div>
-              </div>
+              </.dynamic_tag>
               <p
                 :if={searchable?(@delegate_query) && @delegate_results == []}
                 id="no-reconsider-delegate-results"
@@ -1338,7 +1357,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </button>
 
           <p class="text-center text-xs text-gray-500">
-            Results are shown in aggregate. You can remove your response at any time.
+            Responses are shown in aggregate. If you have a public opinion on any of these
+            statements, it may appear under your name in these results. You can remove your
+            response at any time.
           </p>
         </.dynamic_tag>
       <% end %>

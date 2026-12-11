@@ -6,7 +6,7 @@ defmodule YouCongressWeb.VotingConsentHook do
   alias YouCongressWeb.ReturnTo
 
   @reconsider_events ~w(submit select-answer toggle-delegate select-council-list new-person-change
-    search-delegates add-delegate remove-extra-delegate delegate-keydown toggle-new-person add-new-person remove-new-person)
+    add-delegate remove-extra-delegate toggle-new-person add-new-person remove-new-person)
 
   def on_mount(:default, _params, _session, socket) do
     socket =
@@ -52,9 +52,16 @@ defmodule YouCongressWeb.VotingConsentHook do
 
   defp handle_event(event, _params, %{view: YouCongressWeb.ReconsiderLive.Show} = socket)
        when event in @reconsider_events do
-    if VotingConsent.accepted?(socket.assigns.current_user),
-      do: {:cont, socket},
-      else: {:halt, assign(socket, :show_voting_consent, true)}
+    require_voting_consent(socket)
+  end
+
+  defp handle_event(
+         "delegate-keydown",
+         %{"key" => "Enter"},
+         %{view: YouCongressWeb.ReconsiderLive.Show, assigns: %{delegate_results: [_ | _]}} =
+           socket
+       ) do
+    require_voting_consent(socket)
   end
 
   defp handle_event(_event, _params, %{view: YouCongressWeb.TrustLive.Council} = socket) do
@@ -67,4 +74,10 @@ defmodule YouCongressWeb.VotingConsentHook do
   end
 
   defp handle_event(_event, _params, socket), do: {:cont, socket}
+
+  defp require_voting_consent(socket) do
+    if VotingConsent.accepted?(socket.assigns.current_user),
+      do: {:cont, socket},
+      else: {:halt, assign(socket, :show_voting_consent, true)}
+  end
 end

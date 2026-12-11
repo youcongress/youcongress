@@ -1,5 +1,6 @@
 const answerSelector = '#reconsider-form input[type="radio"]'
 const delegateSelector = '#reconsider-form input[type="checkbox"][name="response[delegate_ids][]"]'
+const searchKeys = ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']
 const maxAge = 24 * 60 * 60 * 1000
 
 // Drafts stay in this tab, including across authentication redirects. Never
@@ -45,8 +46,16 @@ export default {
         event.stopImmediatePropagation()
       }
     }
+    this.onSearchKey = event => {
+      if (!event.isComposing && event.target.id === 'reconsider-delegate-search' &&
+          searchKeys.includes(event.key)) {
+        event.preventDefault()
+        this.pushEvent('delegate-keydown', { key: event.key })
+      }
+    }
     this.el.addEventListener('change', this.onChange)
     this.el.addEventListener('submit', this.onSubmit, true)
+    this.el.addEventListener('keydown', this.onSearchKey)
     this.updated()
   },
 
@@ -72,5 +81,6 @@ export default {
   destroyed() {
     this.el.removeEventListener('change', this.onChange)
     this.el.removeEventListener('submit', this.onSubmit, true)
+    this.el.removeEventListener('keydown', this.onSearchKey)
   }
 }

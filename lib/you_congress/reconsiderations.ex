@@ -275,46 +275,41 @@ defmodule YouCongress.Reconsiderations do
   end
 
   def remove_response(%Reconsideration{} = reconsideration, %User{} = user) do
-    responses = responses_for_author(reconsideration.id, user.author_id)
+    Repo.transaction(fn ->
+      # Publication, deletion, and consent withdrawal also lock this user row.
+      Repo.one!(from u in User, where: u.id == ^user.id, select: u.id, lock: "FOR UPDATE")
+      responses = responses_for_author(reconsideration.id, user.author_id)
 
-    if responses == [] do
-      {:error, :not_submitted}
-    else
-      selections =
-        Repo.all(
-          from selection in DelegateSelection,
-            where:
-              selection.reconsideration_id == ^reconsideration.id and
-                selection.participant_author_id == ^user.author_id
-        )
+      if responses == [], do: Repo.rollback(:not_submitted)
 
-      Repo.transaction(fn ->
-        Enum.each(responses, fn response ->
-          remove_submitted_vote(response, user)
-        end)
+      remove_saved_response(reconsideration, user, responses)
+    end)
+    |> unwrap_transaction()
+  end
 
-        Enum.each(selections, fn selection ->
-          remove_submitted_selection(user, selection)
-        end)
+  defp remove_saved_response(reconsideration, user, responses) do
+    selections =
+      from(selection in DelegateSelection,
+        where:
+          selection.reconsideration_id == ^reconsideration.id and
+            selection.participant_author_id == ^user.author_id
+      )
 
-        Repo.delete_all(
-          from response in Response,
-            where:
-              response.reconsideration_id == ^reconsideration.id and
-                response.author_id == ^user.author_id
-        )
+    Enum.each(responses, &remove_submitted_vote(&1, user))
 
-        Repo.delete_all(
-          from selection in DelegateSelection,
-            where:
-              selection.reconsideration_id == ^reconsideration.id and
-                selection.participant_author_id == ^user.author_id
-        )
+    selections
+    |> Repo.all()
+    |> Enum.each(&remove_submitted_selection(user, &1))
 
-        :removed
-      end)
-      |> unwrap_transaction()
-    end
+    Repo.delete_all(
+      from response in Response,
+        where:
+          response.reconsideration_id == ^reconsideration.id and
+            response.author_id == ^user.author_id
+    )
+
+    Repo.delete_all(selections)
+    :removed
   end
 
   defp persist_response(reconsideration, user, responses, delegate_ids, list_id) do

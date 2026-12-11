@@ -569,6 +569,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
   test "an authenticated participant sees community transitions separately from their response",
        %{conn: conn} = context do
     prior_participant = user_fixture()
+    Repo.update!(Ecto.Changeset.change(context.statement, opinions_count: 134))
 
     assert {:ok, _} =
              Reconsiderations.submit_response(
@@ -586,6 +587,8 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     participant = user_fixture()
     conn = log_in_user(conn, participant)
     {:ok, view, html} = live(conn, reconsideration_path(context))
+
+    assert has_element?(view, "#statement-#{context.statement.id} legend", "(134 opinions)")
 
     assert has_element?(
              view,
@@ -620,6 +623,10 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
              view,
              "#result-#{context.statement.id} h2 a[href='/p/#{context.statement.slug}']"
            )
+
+    assert has_element?(view, "#result-#{context.statement.id} h2", "(134 opinions)")
+    assert has_element?(view, "#publish-opinion-#{context.statement.id}", "(134 opinions)")
+    assert has_element?(view, "#reconsider-public-opinions h3", "(134 opinions)")
 
     assert has_element?(view, "#community-transitions-#{context.statement.id}")
 
@@ -667,6 +674,225 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ "Your response and delegations have been removed."
     assert has_element?(view, "#reconsider-form")
     refute has_element?(view, "#reconsider-results")
+  end
+
+  test "publishing updates the normal opinion only after an explicit per-statement submit",
+       %{conn: conn} = context do
+    user = user_fixture()
+    conn = log_in_user(conn, user)
+    id = context.statement.id
+    {:ok, statement_view, _} = live(conn, "/p/#{context.statement.slug}")
+    render_submit(statement_view, "post", %{"comment" => "My original opinion"})
+    original = YouCongress.Votes.get_current_user_vote(id, user.author_id)
+
+    {:ok, view, _} = live(conn, reconsideration_path(context))
+    refute has_element?(view, "#reconsider-public-opinions")
+
+    render_submit(view, "submit", %{
+      "response" => %{
+        "answers" => %{to_string(id) => %{"before" => "against", "after" => "for"}}
+      }
+    })
+
+    assert has_element?(view, "#comment-#{id}", "My original opinion")
+    assert has_element?(view, "#publish-opinion-#{id}", "Your current public vote is Abstain")
+    assert has_element?(view, "#disclosure-#{id}", "Your before-vote stays private")
+    assert has_element?(view, "#reconsider-public-opinions li", "My original opinion")
+    refute has_element?(view, "#reconsider-public-opinions li", "Against")
+
+    view |> form("#publish-opinion-#{id}", comment: "  ") |> render_submit()
+    assert has_element?(view, "[role=status]", "Enter a comment")
+    assert YouCongress.Votes.get_current_user_vote(id, user.author_id).answer == :abstain
+
+    view |> form("#publish-opinion-#{id}", comment: "My updated opinion") |> render_submit()
+    assert has_element?(view, "#reconsider-public-opinions li", "For My updated opinion")
+    vote = YouCongress.Votes.get_current_user_vote(id, user.author_id)
+    assert vote.opinion_id == original.opinion_id
+    assert vote.answer == :for
+
+    render_click(view, "remove-response")
+    {:ok, public_view, _} = live(build_conn(), "/p/#{context.statement.slug}?source=users")
+    assert has_element?(public_view, "#statement-opinions", "My updated opinion")
+  end
+
+  test "the public feed shows opinions from this Reconsider's participants",
+       %{conn: conn} = context do
+    second = statement_fixture()
+    first = context.statement
+
+    {:ok, page} =
+      Reconsiderations.create_reconsideration(
+        context.creator,
+        %{
+          "title" => "Two proposals",
+          "content_url" => "https://example.com/two",
+          "content_type" => "article"
+        },
+        [first.id, second.id],
+        []
+      )
+
+    participant = user_fixture()
+    {:ok, participant_view, _} = live(log_in_user(build_conn(), participant), "/p/#{first.slug}")
+    render_submit(participant_view, "post", %{"comment" => "Posted on the statement"})
+
+    outsider = user_fixture()
+    {:ok, outsider_view, _} = live(log_in_user(build_conn(), outsider), "/p/#{first.slug}")
+
+    render_submit(outsider_view, "post", %{
+      "comment" => "Posted by a different page's participant"
+    })
+
+    assert {:ok, _} =
+             Reconsiderations.submit_response(
+               context.reconsideration,
+               outsider,
+               %{first.id => %{"before" => "for", "after" => "against"}},
+               []
+             )
+
+    answers = %{
+      first.id => %{"before" => "for", "after" => "against"},
+      second.id => %{"before" => "against", "after" => "abstain"}
+    }
+
+    user = user_fixture()
+    assert {:ok, _} = Reconsiderations.submit_response(page, participant, answers, [])
+    assert {:ok, _} = Reconsiderations.submit_response(page, user, answers, [])
+
+    path = "/@#{context.creator.author.username}/r/#{page.slug}"
+    conn = log_in_user(conn, user)
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(view, "#publish-opinion-#{second.id}")
+
+    view
+    |> form("#publish-opinion-#{first.id}", comment: "Posted on Reconsider")
+    |> render_submit()
+
+    assert has_element?(
+             view,
+             "#reconsider-public-opinions li:first-child",
+             "Against Posted on Reconsider"
+           )
+
+    assert has_element?(
+             view,
+             "#reconsider-public-opinions li:nth-child(2)",
+             "Posted on the statement"
+           )
+
+    refute has_element?(
+             view,
+             "#reconsider-public-opinions li",
+             "Posted by a different page's participant"
+           )
+
+    assert has_element?(
+             view,
+             "#reconsider-public-opinions",
+             "No public opinions from participants yet."
+           )
+
+    refute YouCongress.Votes.get_current_user_vote(second.id, user.author_id).opinion_id
+
+    {:ok, statement_view, _} = live(conn, "/p/#{first.slug}")
+    render_click(statement_view, "delete-comment")
+    {:ok, fresh_view, _} = live(conn, path)
+    refute has_element?(fresh_view, "#reconsider-public-opinions", "Posted on Reconsider")
+    assert has_element?(fresh_view, "#reconsider-public-opinions", "Posted on the statement")
+
+    assert {:ok, :removed} = Reconsiderations.remove_response(page, participant)
+    {:ok, fresh_view, _} = live(conn, path)
+    refute has_element?(fresh_view, "#reconsider-public-opinions li", "Posted on the statement")
+
+    {:ok, public_view, _} = live(build_conn(), "/p/#{first.slug}?source=users")
+    assert has_element?(public_view, "#statement-opinions", "Posted on the statement")
+  end
+
+  test "deleting a public opinion keeps the after-vote private until the response is removed",
+       %{conn: conn} = context do
+    user = user_fixture()
+    id = context.statement.id
+    conn = log_in_user(conn, user)
+    path = reconsideration_path(context)
+
+    {:ok, [response]} =
+      Reconsiderations.submit_response(
+        context.reconsideration,
+        user,
+        %{id => %{"before" => "for", "after" => "abstain"}},
+        []
+      )
+
+    {:ok, view, _} = live(conn, path)
+    form = "#publish-opinion-#{id}"
+    refute has_element?(view, "#{form} button", "Delete public opinion")
+
+    view |> form(form, comment: "I am undecided") |> render_submit()
+    assert has_element?(view, "#reconsider-public-opinions li", "Abstain I am undecided")
+
+    vote = YouCongress.Votes.get_current_user_vote(id, user.author_id)
+
+    assert {:error, :not_submitted} =
+             Reconsiderations.PublicOpinions.delete(user_fixture(), response, vote)
+
+    view |> element("#{form} button", "Delete public opinion") |> render_click()
+    assert has_element?(view, "[role=status]", "Your after-vote is private")
+    assert has_element?(view, "#your-response-#{id}", "Now: Abstain")
+    assert has_element?(view, "#{form} button", "Publish comment")
+    refute has_element?(view, "#reconsider-public-opinions li", "I am undecided")
+    refute Repo.get(Opinion, vote.opinion_id)
+    assert %{answer: :abstain, opinion_id: nil} = YouCongress.Votes.get_vote!(vote.id)
+
+    {:ok, _, html} = live(build_conn(), "/p/#{context.statement.slug}?source=users")
+    refute html =~ "I am undecided"
+
+    render_click(view, "remove-response")
+    refute YouCongress.Votes.get_current_user_vote(id, user.author_id)
+  end
+
+  test "only the owner can publish a saved after-vote and removed responses cannot publish",
+       context do
+    user = user_fixture()
+
+    {:ok, [response]} =
+      Reconsiderations.submit_response(
+        context.reconsideration,
+        user,
+        %{
+          to_string(context.statement.id) => %{"before" => "for", "after" => "abstain"}
+        },
+        []
+      )
+
+    assert {:error, :not_submitted} =
+             Reconsiderations.PublicOpinions.publish(
+               user_fixture(),
+               response,
+               "Some comment",
+               nil
+             )
+
+    assert {:ok, vote} =
+             Reconsiderations.PublicOpinions.publish(user, response, "My comment", nil)
+
+    assert vote.answer == :abstain
+
+    assert {:error, :opinion_changed} =
+             Reconsiderations.PublicOpinions.publish(user, response, "From a stale tab", nil)
+
+    assert {:ok, :removed} = Reconsiderations.remove_response(context.reconsideration, user)
+
+    assert {:error, :not_submitted} =
+             Reconsiderations.PublicOpinions.publish(
+               user,
+               response,
+               "From a removed response",
+               nil
+             )
+
+    assert YouCongress.Votes.get_vote!(vote.id).opinion_id == vote.opinion_id
   end
 
   test "an authenticated user can build a shareable page", %{conn: conn} = context do
