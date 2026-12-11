@@ -12,6 +12,7 @@ export default {
     this.owner = this.el.dataset.draftOwner
     this.answers = {}
     this.delegates = {}
+    this.extraDelegates = new Map()
     this.comments = {}
     try {
       const draft = JSON.parse(sessionStorage.getItem(this.key))
@@ -19,6 +20,7 @@ export default {
           (draft.owner === this.owner || draft.owner === 'guest')) {
         this.answers = draft.answers || {}
         this.delegates = draft.delegates || {}
+        this.extraDelegates = new Map(draft.extraDelegates || [])
         this.comments = draft.comments || {}
         sessionStorage.setItem(this.key, JSON.stringify({ ...draft, owner: this.owner }))
       } else {
@@ -53,20 +55,46 @@ export default {
       if (!event.isComposing && event.target.id === 'reconsider-delegate-search' &&
           searchKeys.includes(event.key)) {
         event.preventDefault()
-        this.pushEvent('delegate-keydown', { key: event.key })
+        if (event.key === 'Enter' && this.el.dataset.draftConsented !== 'true') {
+          document.getElementById(event.target.getAttribute('aria-activedescendant'))?.click()
+        } else {
+          this.pushEvent('delegate-keydown', { key: event.key })
+        }
+      }
+    }
+    this.onDelegateClick = event => {
+      const option = event.target.closest('[data-reconsider-draft-delegate]')
+      if (option) {
+        this.extraDelegates.set(option.dataset.reconsiderDraftDelegate, option.dataset.reconsiderDraftDelegateName)
+        this.saveDraft()
+        this.renderDraftDelegates()
+        const search = this.el.querySelector('#reconsider-delegate-search')
+        search.value = ''
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+        return
+      }
+
+      const remove = event.target.closest('[data-reconsider-remove-delegate]')
+      if (remove && this.extraDelegates.delete(remove.dataset.reconsiderRemoveDelegate)) {
+        this.saveDraft()
+        this.renderDraftDelegates()
       }
     }
     this.el.addEventListener('change', this.onChange)
     this.el.addEventListener('input', this.onComment)
     this.el.addEventListener('submit', this.onSubmit, true)
     this.el.addEventListener('keydown', this.onSearchKey)
+    this.el.addEventListener('click', this.onDelegateClick)
     this.updated()
+    this.renderDraftDelegates()
+    this.restoreDraftDelegates()
   },
 
   updated() {
     if (this.el.dataset.completed === 'true') {
       this.answers = {}
       this.delegates = {}
+      this.extraDelegates.clear()
       this.comments = {}
       try { sessionStorage.removeItem(this.key) } catch (_) { /* No stored draft. */ }
       return
@@ -96,11 +124,40 @@ export default {
     })
   },
 
+  renderDraftDelegates() {
+    const section = this.el.querySelector('#reconsider-draft-delegates')
+    if (!section) return
+
+    section.hidden = this.extraDelegates.size === 0
+    const list = section.querySelector('[data-draft-delegate-list]')
+    const template = section.querySelector('[data-draft-delegate-row]')
+    const rows = [...this.extraDelegates].map(([id, name]) => {
+      const row = template.content.cloneNode(true)
+      row.querySelector('[data-draft-delegate-label]').textContent = name
+      const remove = row.querySelector('button')
+      remove.dataset.reconsiderRemoveDelegate = id
+      remove.setAttribute('aria-label', `Remove ${name}`)
+      return row
+    })
+    list.replaceChildren(...rows)
+  },
+
+  restoreDraftDelegates() {
+    if (this.el.dataset.draftConsented === 'true' && this.extraDelegates.size > 0) {
+      this.pushEvent('restore-draft-delegates', { ids: [...this.extraDelegates.keys()] })
+    }
+  },
+
+  reconnected() {
+    this.restoreDraftDelegates()
+  },
+
   saveDraft() {
     try {
       sessionStorage.setItem(this.key, JSON.stringify({
         answers: this.answers,
         delegates: this.delegates,
+        extraDelegates: [...this.extraDelegates],
         comments: this.comments,
         owner: this.owner,
         savedAt: Date.now()
@@ -113,5 +170,6 @@ export default {
     this.el.removeEventListener('input', this.onComment)
     this.el.removeEventListener('submit', this.onSubmit, true)
     this.el.removeEventListener('keydown', this.onSearchKey)
+    this.el.removeEventListener('click', this.onDelegateClick)
   }
 }

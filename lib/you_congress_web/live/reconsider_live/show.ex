@@ -181,6 +181,33 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     end
   end
 
+  def handle_event("restore-draft-delegates", %{"ids" => ids}, socket) when is_list(ids) do
+    excluded =
+      creator_delegate_ids(socket) ++
+        selected_extra_delegate_ids(socket) ++ current_author_ids(socket)
+
+    ids =
+      ids
+      |> Enum.flat_map(fn id ->
+        case parse_id(id) do
+          {:ok, id} when id in 1..9_223_372_036_854_775_807 -> [id]
+          _ -> []
+        end
+      end)
+      |> Enum.uniq()
+      |> Kernel.--(excluded)
+
+    authors =
+      Authors.list_authors(ids: ids)
+      |> Authors.with_quote_counts()
+      |> Map.new(&{&1.id, &1})
+
+    delegates = ids |> Enum.map(&authors[&1]) |> Enum.reject(&is_nil/1)
+    {:noreply, update(socket, :selected_extra_delegates, &(&1 ++ delegates))}
+  end
+
+  def handle_event("restore-draft-delegates", _params, socket), do: {:noreply, socket}
+
   def handle_event("remove-extra-delegate", %{"id" => id}, socket) do
     case parse_id(id) do
       {:ok, id} ->
@@ -636,6 +663,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       data-draft-key={"reconsider-draft:#{@reconsideration.id}"}
       data-completed={to_string(@completed)}
       data-draft-owner={if @current_user, do: to_string(@current_user.id), else: "guest"}
+      data-draft-consented={to_string(VotingConsent.accepted?(@current_user))}
       class="mx-auto max-w-3xl px-4 py-8 sm:px-6"
     >
       <section
@@ -1107,6 +1135,29 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </div>
 
             <div
+              :if={!VotingConsent.accepted?(@current_user)}
+              id="reconsider-draft-delegates"
+              phx-update="ignore"
+              hidden
+              class="mt-4 space-y-2"
+            >
+              <p class="text-sm font-semibold text-gray-700">People you added</p>
+              <ul data-draft-delegate-list class="space-y-2" aria-live="polite"></ul>
+              <template data-draft-delegate-row>
+                <li class="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+                  <span data-draft-delegate-label class="text-sm font-medium text-gray-900"></span>
+                  <button
+                    type="button"
+                    data-reconsider-remove-delegate
+                    class="text-xl leading-5 text-indigo-700 hover:text-indigo-900"
+                  >
+                    ×
+                  </button>
+                </li>
+              </template>
+            </div>
+
+            <div
               :if={@selected_extra_delegates != []}
               id="selected-extra-delegates"
               class="mt-4 space-y-2"
@@ -1158,6 +1209,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                   type="button"
                   phx-click="remove-extra-delegate"
                   phx-value-id={delegate.id}
+                  data-reconsider-remove-delegate={delegate.id}
                   aria-label={"Remove #{author_name(delegate)}"}
                   class="text-xl leading-5 text-indigo-700 hover:text-indigo-900"
                 >
@@ -1245,8 +1297,16 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                     type="button"
                     role="option"
                     aria-selected={to_string(index == @delegate_selected_index)}
-                    phx-click="add-delegate"
+                    phx-click={if VotingConsent.accepted?(@current_user), do: "add-delegate"}
                     phx-value-id={delegate.id}
+                    data-reconsider-draft-delegate={
+                      unless VotingConsent.accepted?(@current_user),
+                        do: delegate.id
+                    }
+                    data-reconsider-draft-delegate-name={
+                      unless VotingConsent.accepted?(@current_user),
+                        do: author_name(delegate)
+                    }
                     class={[
                       "block w-full rounded-md px-3 py-2 text-left hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none",
                       index == @delegate_selected_index && "bg-indigo-50"

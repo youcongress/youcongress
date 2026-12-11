@@ -6,7 +6,7 @@ defmodule YouCongressWeb.VotingConsentHook do
   alias YouCongressWeb.ReturnTo
 
   @reconsider_events ~w(submit select-answer toggle-delegate select-council-list new-person-change
-    add-delegate remove-extra-delegate toggle-new-person add-new-person remove-new-person)
+    add-delegate remove-extra-delegate restore-draft-delegates toggle-new-person add-new-person remove-new-person)
 
   def on_mount(:default, _params, _session, socket) do
     socket =

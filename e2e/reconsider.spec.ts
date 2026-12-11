@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, live, logIn, newVoter } from './support/fixtures';
+import { test, expect, live, logIn, newVoter, completeEmailSignup, acceptVotingConsent } from './support/fixtures';
 
 test('guest drafts remain local and cannot submit a Reconsider response', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
@@ -18,17 +18,37 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
 });
 
-test('guests can search for delegates before signing in', async ({ page, seed }) => {
+test('guests can draft a searched delegate and save their choice after signing in', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
   const search = page.getByRole('combobox', { name: 'Search anyone on YouCongress' });
+  const member = page.getByRole('option', { name: /E2E Member/ });
+  const draft = page.locator('#reconsider-draft-delegates');
   await search.pressSequentially('E2E Member');
-  await expect(page.getByRole('option', { name: /E2E Member/ })).toBeVisible();
+  await member.click();
+  await expect(draft).toContainText('E2E Member');
   const consent = page.getByRole('dialog', { name: 'Enable voting' });
   await expect(consent).toHaveCount(0);
 
+  await page.reload();
+  await expect(draft).toContainText('E2E Member');
+  await draft.getByRole('button', { name: 'Remove E2E Member' }).click();
+  await expect(draft).toBeHidden();
+  await search.fill('E2E Member');
+  await expect(member).toBeVisible();
   await search.press('Enter');
-  await expect(consent.getByRole('link', { name: 'Log in with email' })).toBeVisible();
-  await expect(page.locator('#selected-extra-delegates')).toHaveCount(0);
+  await expect(draft).toContainText('E2E Member');
+  await expect(consent).toHaveCount(0);
+
+  const statement = page.locator(`#statement-${seed.statement.id}`);
+  await statement.locator('input[name$="[before]"][value=against]').locator('..').click();
+  await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await page.getByRole('link', { name: 'Sign up with email' }).click();
+  await completeEmailSignup(page);
+  await expect(page).toHaveURL(/\/account\/voting/);
+  await acceptVotingConsent(page, seed.reconsiderPath);
+  await expect(page.locator('#selected-extra-delegates')).toContainText('E2E Member');
+  await page.getByRole('button', { name: 'Save my response' }).click();
+  await expect(page.locator('#delegation-results')).toContainText('E2E Member');
 });
 
 test('Reconsider publishes an optional after-vote comment and deletes it with the response', async ({ page, seed }) => {
