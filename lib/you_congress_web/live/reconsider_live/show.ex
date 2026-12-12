@@ -26,12 +26,15 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     return_to =
       ~p"/@#{reconsideration.creator.username}/r/#{reconsideration.slug}"
 
+    draft_consent_path = ~p"/account/voting?#{%{return_to: return_to <> "?save_draft=true"}}"
+
     socket =
       socket
       |> assign(:current_user, current_user)
       |> assign(:reconsideration, reconsideration)
       |> assign(:can_manage_reconsideration, manager?(current_user, reconsideration))
       |> assign(:return_to, return_to)
+      |> assign(:draft_consent_path, draft_consent_path)
       |> assign(:answers, @answers)
       |> assign(:form_params, @empty_response_params)
       |> assign(:delegate_query, "")
@@ -1428,14 +1431,12 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           >
             <h2 class="text-lg font-semibold text-gray-900">Sign in to record your response</h2>
             <p class="mt-2 text-sm text-gray-600">
-              Authentication protects the results from duplicate responses. We will not post anything
-              to your account.
+              Signing in and enabling voting saves your completed response. Any comment you include
+              will be public.
             </p>
-            <LoginButtons.render
-              class="mt-4"
-              return_to={~p"/account/voting?#{%{return_to: @return_to}}"}
-              email_action={:sign_up}
-            />
+            <div class="mt-4" data-save-reconsider-draft>
+              <LoginButtons.render return_to={@draft_consent_path} email_action={:sign_up} />
+            </div>
             <p class="mt-3 text-xs text-gray-600">
               We save your answers and delegate choices, which may reveal political opinions.
               <.link
@@ -1452,7 +1453,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
             <.link
               id="reconsider-consent-link"
-              href={~p"/account/voting?#{%{return_to: @return_to}}"}
+              href={@draft_consent_path}
+              data-save-reconsider-draft
               class="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
             >
               Continue to save my response

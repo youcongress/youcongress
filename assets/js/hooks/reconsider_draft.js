@@ -14,6 +14,7 @@ export default {
     this.delegates = {}
     this.extraDelegates = new Map()
     this.comments = {}
+    this.saveOnReturn = false
     try {
       const draft = JSON.parse(sessionStorage.getItem(this.key))
       if (draft && Date.now() - draft.savedAt < maxAge &&
@@ -22,6 +23,7 @@ export default {
         this.delegates = draft.delegates || {}
         this.extraDelegates = new Map(draft.extraDelegates || [])
         this.comments = draft.comments || {}
+        this.saveOnReturn = draft.saveOnReturn === true
         sessionStorage.setItem(this.key, JSON.stringify({ ...draft, owner: this.owner }))
       } else {
         sessionStorage.removeItem(this.key)
@@ -62,7 +64,12 @@ export default {
         }
       }
     }
-    this.onDelegateClick = event => {
+    this.onClick = event => {
+      if (event.target.closest('[data-save-reconsider-draft] a, a[data-save-reconsider-draft]')) {
+        this.saveOnReturn = true
+        this.saveDraft()
+      }
+
       const option = event.target.closest('[data-reconsider-draft-delegate]')
       if (option) {
         this.extraDelegates.set(option.dataset.reconsiderDraftDelegate, option.dataset.reconsiderDraftDelegateName)
@@ -84,10 +91,10 @@ export default {
     this.el.addEventListener('input', this.onComment)
     this.el.addEventListener('submit', this.onSubmit, true)
     this.el.addEventListener('keydown', this.onSearchKey)
-    this.el.addEventListener('click', this.onDelegateClick)
+    this.el.addEventListener('click', this.onClick)
     this.updated()
     this.renderDraftDelegates()
-    this.restoreDraftDelegates()
+    this.resumeDraft()
   },
 
   updated() {
@@ -96,6 +103,7 @@ export default {
       this.delegates = {}
       this.extraDelegates.clear()
       this.comments = {}
+      this.saveOnReturn = false
       try { sessionStorage.removeItem(this.key) } catch (_) { /* No stored draft. */ }
       return
     }
@@ -142,9 +150,31 @@ export default {
     list.replaceChildren(...rows)
   },
 
-  restoreDraftDelegates() {
+  resumeDraft() {
+    const url = new URL(window.location.href)
+    const returning = url.searchParams.get('save_draft') === 'true'
+    if (returning) {
+      url.searchParams.delete('save_draft')
+      window.history.replaceState(window.history.state, '', url)
+    }
+
+    const shouldSave = returning && this.saveOnReturn
+    if (shouldSave) {
+      this.saveOnReturn = false
+      this.saveDraft()
+    }
+
+    this.restoreDraftDelegates(() => {
+      const form = this.el.querySelector('form#reconsider-form[phx-submit]')
+      if (shouldSave && form?.checkValidity()) form.requestSubmit()
+    })
+  },
+
+  restoreDraftDelegates(onRestored = () => {}) {
     if (this.el.dataset.draftConsented === 'true' && this.extraDelegates.size > 0) {
-      this.pushEvent('restore-draft-delegates', { ids: [...this.extraDelegates.keys()] })
+      this.pushEvent('restore-draft-delegates', { ids: [...this.extraDelegates.keys()] }, onRestored)
+    } else {
+      onRestored()
     }
   },
 
@@ -159,6 +189,7 @@ export default {
         delegates: this.delegates,
         extraDelegates: [...this.extraDelegates],
         comments: this.comments,
+        saveOnReturn: this.saveOnReturn,
         owner: this.owner,
         savedAt: Date.now()
       }))
@@ -170,6 +201,6 @@ export default {
     this.el.removeEventListener('input', this.onComment)
     this.el.removeEventListener('submit', this.onSubmit, true)
     this.el.removeEventListener('keydown', this.onSearchKey)
-    this.el.removeEventListener('click', this.onDelegateClick)
+    this.el.removeEventListener('click', this.onClick)
   }
 }
