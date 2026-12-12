@@ -1,16 +1,18 @@
 <div class="mx-auto max-w-md px-4 py-12">
   <h1 class="text-2xl font-semibold">Before you participate</h1>
-  <p class="mt-3 text-zinc-600">YouCongress participation is currently for adults only.</p>
-  <.form for={%{}} action={~p"/account/age"} id="adult-confirmation" class="mt-6">
+  <.form for={%{}} action={~p"/account/age"} id="adult-confirmation" class="mt-6 space-y-4">
     <label class="flex items-center gap-3">
       <input type="checkbox" name="adult" value="true" required class="rounded border-zinc-300" />
       <span>I am 18 or over.</span>
     </label>
+    <fieldset :if={@offer_voting} class="space-y-3">
+      <legend class="text-sm font-semibold">Enable voting (optional)</legend>
+      <YouCongressWeb.Components.VotingConsent.choice />
+    </fieldset>
     <p :if={@error} role="alert" class="mt-2 text-sm text-red-600">{@error}</p>
     <.button class="mt-5">Continue</.button>
   </.form>
-  <p class="mt-4 text-sm text-zinc-600">
-    We record this confirmation, not your date of birth. This is separate from permission to use your opinions.
+  <p :if={!@offer_voting} class="mt-4 text-sm text-zinc-600">
     <.link href={~p"/privacy-policy"} class="underline">Privacy policy</.link>
   </p>
   <p class="mt-4 text-sm">

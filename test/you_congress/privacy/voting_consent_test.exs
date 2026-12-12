@@ -124,6 +124,21 @@ defmodule YouCongress.Privacy.VotingConsentTest do
     assert Repo.aggregate(VotingConsentReceipt, :count) == 1
   end
 
+  test "the shorter wording preserves existing Council consent and its withdrawal record" do
+    version = "private-voting-and-council-2026-12-05"
+
+    user =
+      user_fixture() |> Ecto.Changeset.change(voting_consent_version: version) |> Repo.update!()
+
+    assert VotingConsent.accepted?(user)
+    assert {:error, :consent_required} = VotingConsent.accept(user, true, version)
+    assert {:ok, _} = VotingConsent.withdraw(user)
+    receipt = Repo.get_by!(VotingConsentReceipt, user_id: user.id, action: "withdrawn")
+    assert receipt.version == version
+    assert receipt.statement =~ "I explicitly consent"
+    assert receipt.statement =~ "My Council delegations"
+  end
+
   test "earlier consent does not silently expand and its withdrawal receipt retains its scope" do
     user = user_fixture()
     old_version = "private-voting-2026-12-04"

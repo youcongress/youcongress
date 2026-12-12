@@ -6,14 +6,17 @@ defmodule YouCongress.Privacy.VotingConsent do
   alias YouCongress.{Accounts, Repo, Votes}
 
   @previous_statement "I explicitly consent to YouCongress storing and using my private votes and Reconsider responses, which may reveal political opinions, to record my choices and calculate voting results and before-and-after comparisons. I can withdraw this consent in Settings."
-  @version "private-voting-and-council-2026-12-05"
-  @statement "I explicitly consent to YouCongress storing and using my private votes, Reconsider answers and My Council delegations, which may reveal political opinions, to record my choices, calculate delegated votes and results, and compare before-and-after answers. I can withdraw consent in Settings."
+  @council_version "private-voting-and-council-2026-12-05"
+  @council_statement "I explicitly consent to YouCongress storing and using my private votes, Reconsider answers and My Council delegations, which may reveal political opinions, to record my choices, calculate delegated votes and results, and compare before-and-after answers. I can withdraw consent in Settings."
+
+  @version "private-voting-and-council-2026-12-12"
+  @statement "I consent to YouCongress recording my private votes, Reconsider answers and My Council delegations. These choices may reveal my political opinions. YouCongress uses them to calculate delegated votes, tally results and compare before-and-after answers. I can withdraw consent in Settings."
 
   def version, do: @version
   def statement, do: @statement
 
-  def accepted?(%User{voting_consented_at: %NaiveDateTime{}, voting_consent_version: @version}),
-    do: true
+  def accepted?(%User{voting_consented_at: %NaiveDateTime{}, voting_consent_version: version}),
+    do: version in [@version, @council_version]
 
   def accepted?(_), do: false
 
@@ -190,6 +193,9 @@ defmodule YouCongress.Privacy.VotingConsent do
 
         action == "withdrawn" && user.voting_consent_version == "private-voting-2026-12-04" ->
           @previous_statement
+
+        action == "withdrawn" && user.voting_consent_version == @council_version ->
+          @council_statement
 
         true ->
           @statement

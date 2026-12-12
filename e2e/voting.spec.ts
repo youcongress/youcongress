@@ -17,11 +17,8 @@ test('a guest signs up from a statement and returns to cast their first vote', a
     .getByRole('link', { name: 'Create an account', exact: true })
     .click();
   await expect(page).toHaveURL(url => url.pathname === '/sign_up');
-  await completeEmailSignup(page);
-
-  await expect(page).toHaveURL(url => url.pathname === '/account/voting');
-  await expect(page.locator('#voting-consent-checkbox')).not.toBeChecked();
-  await acceptVotingConsent(page, seed.statement.path);
+  await completeEmailSignup(page, { enableVoting: true });
+  await expect(page).toHaveURL(seed.statement.path);
 
   await expect(page.getByRole('button', { name: 'Clear direct vote', exact: true })).toHaveCount(0);
   await expect(vote).not.toContainText('✓');

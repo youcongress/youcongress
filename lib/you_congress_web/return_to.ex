@@ -49,6 +49,16 @@ defmodule YouCongressWeb.ReturnTo do
 
   def from_same_origin_url(_, _), do: nil
 
+  def after_voting(return_to) do
+    case sanitize(return_to) do
+      "/account/voting" <> _ -> "/"
+      path -> path || "/"
+    end
+  end
+
+  def without_voting("/council" <> _), do: "/explore"
+  def without_voting(path), do: path
+
   def welcome_path(return_to) do
     path_with_query("/welcome", return_to: sanitize(return_to))
   end

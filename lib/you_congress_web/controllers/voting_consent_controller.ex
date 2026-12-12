@@ -66,10 +66,5 @@ defmodule YouCongressWeb.VotingConsentController do
   defp hide_optional_account_prompts(conn, _opts),
     do: assign(conn, :hide_account_completion_banner, true)
 
-  defp return_to(params) do
-    case ReturnTo.sanitize(params["return_to"]) do
-      "/account/voting" <> _ -> "/"
-      path -> path || "/"
-    end
-  end
+  defp return_to(params), do: ReturnTo.after_voting(params["return_to"])
 end

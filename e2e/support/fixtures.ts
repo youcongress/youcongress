@@ -54,7 +54,7 @@ export async function signUp(page: Page, returnTo = '/settings') {
   return account;
 }
 
-export async function completeEmailSignup(page: Page) {
+export async function completeEmailSignup(page: Page, { enableVoting = false } = {}) {
   const email = `e2e-${randomUUID()}@example.test`;
   await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await page.getByLabel('Name', { exact: true }).fill('Browser Test Member');
@@ -65,6 +65,9 @@ export async function completeEmailSignup(page: Page) {
   await page.goto(link);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/account\/age/);
+  const consent = page.locator('#voting-consent-checkbox');
+  await expect(consent).not.toBeChecked();
+  if (enableVoting) await consent.check();
   await page.getByRole('checkbox', { name: 'I am 18 or over.' }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   return { email, link };

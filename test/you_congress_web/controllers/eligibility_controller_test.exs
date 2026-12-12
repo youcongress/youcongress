@@ -5,6 +5,7 @@ defmodule YouCongressWeb.EligibilityControllerTest do
   import YouCongress.StatementsFixtures
 
   alias YouCongress.{Accounts, PendingActions, Repo, Votes}
+  alias YouCongress.Privacy.{VotingConsent, VotingConsentReceipt}
 
   test "requires login", %{conn: conn} do
     assert redirected_to(get(conn, ~p"/account/age")) == "/log_in"
@@ -113,6 +114,54 @@ defmodule YouCongressWeb.EligibilityControllerTest do
     conn = conn |> log_in_user(user) |> post(~p"/account/age", %{"adult" => "false"})
     assert html_response(conn, 422) =~ "Please confirm"
     refute Accounts.adult_confirmed?(Repo.reload!(user))
+  end
+
+  test "age confirmation and optional voting return to the original page in one step", %{
+    conn: conn
+  } do
+    for enable_voting? <- [false, true] do
+      user = user_fixture(%{adult_confirmed_at: nil, voting_consented_at: nil})
+      path = "/account/voting?" <> URI.encode_query(%{return_to: "/reconsider?from=signup"})
+      conn = conn |> log_in_user(user) |> get(path)
+      assert redirected_to(conn) == "/account/age"
+      page = conn |> recycle() |> get("/account/age")
+      form = page |> html_response(200) |> Floki.parse_document!()
+      assert [_] = Floki.find(form, "#adult-confirmation input[name=adult][required]")
+
+      assert [_] =
+               Floki.find(
+                 form,
+                 "#adult-confirmation input[name=consent]:not([required]):not([checked])"
+               )
+
+      params = %{"adult" => "true", "version" => VotingConsent.version()}
+      params = if enable_voting?, do: Map.put(params, "consent", "true"), else: params
+
+      result = page |> recycle() |> post("/account/age", params)
+      assert redirected_to(result) == "/reconsider?from=signup"
+      user = Repo.reload!(user)
+      assert Accounts.adult_confirmed?(user)
+      assert VotingConsent.accepted?(user) == enable_voting?
+
+      assert !!Repo.get_by(VotingConsentReceipt, user_id: user.id, action: "accepted") ==
+               enable_voting?
+    end
+  end
+
+  test "voting requires both an adult declaration and the displayed consent version", %{
+    conn: conn
+  } do
+    user = user_fixture(%{adult_confirmed_at: nil, voting_consented_at: nil})
+    conn = log_in_user(conn, user)
+
+    for params <- [
+          %{consent: "true", version: VotingConsent.version()},
+          %{adult: "true", consent: "true", version: "stale"}
+        ] do
+      assert conn |> post("/account/age", params) |> html_response(422) =~ "Please"
+      refute Accounts.adult_confirmed?(Repo.reload!(user))
+      refute VotingConsent.accepted?(Repo.reload!(user))
+    end
   end
 
   test "age confirmation hides optional phone and newsletter prompts, including errors", %{

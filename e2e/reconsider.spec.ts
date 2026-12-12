@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, live, logIn, newVoter, completeEmailSignup, acceptVotingConsent } from './support/fixtures';
+import { test, expect, live, logIn, newVoter, completeEmailSignup } from './support/fixtures';
 
 test('guest drafts remain local and cannot submit a Reconsider response', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
@@ -50,9 +50,8 @@ test('a guest Reconsider draft saves after email signup and voting consent', asy
   await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
   await statement.getByRole('textbox', { name: 'Public comment (optional)' }).fill(comment);
   await page.getByRole('link', { name: 'Sign up with email' }).click();
-  await completeEmailSignup(page);
-  await expect(page).toHaveURL(/\/account\/voting/);
-  await acceptVotingConsent(page, seed.reconsiderPath);
+  await completeEmailSignup(page, { enableVoting: true });
+  await expect(page).toHaveURL(seed.reconsiderPath);
   await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Now: For');
   await expect(page.locator('#delegation-results')).toContainText('E2E Member');
@@ -65,8 +64,8 @@ test('an incomplete draft stays editable after signup and voting consent', async
   const before = page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`);
   await before.locator('..').click();
   await page.getByRole('link', { name: 'Sign up with email' }).click();
-  await completeEmailSignup(page);
-  await acceptVotingConsent(page, seed.reconsiderPath);
+  await completeEmailSignup(page, { enableVoting: true });
+  await expect(page).toHaveURL(seed.reconsiderPath);
   await expect(before).toBeChecked();
   await expect(page.getByRole('button', { name: 'Save my response' })).toBeVisible();
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
