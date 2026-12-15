@@ -273,7 +273,7 @@ defmodule YouCongressWeb.StatementLive.Show do
     selected = parse_selected_country(country)
 
     new_selected =
-      if socket.assigns.selected_country == selected, do: nil, else: selected
+      if socket.assigns.selected_country != selected, do: selected
 
     params =
       Params.put(socket.assigns.statement_page_params, %{

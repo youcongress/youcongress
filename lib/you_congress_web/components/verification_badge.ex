@@ -216,7 +216,7 @@ defmodule YouCongressWeb.Components.VerificationBadge do
 
     case create_verification(subject_type, subject, current_user, status, comment, opinion_id) do
       {:ok, _verification} ->
-        cached_status = if status == :unverified, do: nil, else: status
+        cached_status = if status != :unverified, do: status
         updated_subject = %{subject | verification_status: cached_status}
         send(self(), {:verification_saved, subject_type, subject.id})
 

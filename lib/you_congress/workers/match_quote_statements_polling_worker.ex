@@ -113,7 +113,7 @@ defmodule YouCongress.Workers.MatchQuoteStatementsPollingWorker do
   end
 
   defp candidate_statements_by_id(statement_ids) do
-    statement_ids = statement_ids |> Enum.map(&normalize_id/1) |> MapSet.new()
+    statement_ids = statement_ids |> MapSet.new(&normalize_id/1)
 
     Statements.list_statements(order: :id_asc)
     |> Enum.filter(&MapSet.member?(statement_ids, &1.id))

@@ -801,7 +801,7 @@ defmodule YouCongress.Votes do
   [{"for", 4}, {"against", 2}, {"abstain", 6}]
   """
   def count_by_response(statement_id, opts \\ []) do
-    has_opinion_id = Keyword.get(opts, :has_opinion_id, nil)
+    has_opinion_id = Keyword.get(opts, :has_opinion_id)
     twin = Keyword.get(opts, :twin)
     author_country = Keyword.get(opts, :author_country)
 
@@ -908,7 +908,7 @@ defmodule YouCongress.Votes do
   def count_by_response_map_for_statements([], _opts), do: %{}
 
   def count_by_response_map_for_statements(statement_ids, opts) when is_list(statement_ids) do
-    has_opinion_id = Keyword.get(opts, :has_opinion_id, nil)
+    has_opinion_id = Keyword.get(opts, :has_opinion_id)
 
     base_query =
       from(v in Vote.current(),

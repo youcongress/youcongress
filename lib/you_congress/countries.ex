@@ -154,8 +154,7 @@ defmodule YouCongress.Countries do
 
   defp normalize_attrs(attrs) do
     attrs
-    |> Enum.map(fn {key, value} -> {normalize_key(key), normalize_value(value)} end)
-    |> Map.new()
+    |> Map.new(fn {key, value} -> {normalize_key(key), normalize_value(value)} end)
   end
 
   defp normalize_key("name"), do: :name

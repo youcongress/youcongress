@@ -117,7 +117,7 @@ defmodule YouCongressWeb.QuoteReviewLive.Index do
   def handle_event("filter-hall", params, socket) do
     hall_name = params["hall"] || params["value"]
 
-    selected_hall = if hall_name == "", do: nil, else: hall_name
+    selected_hall = if hall_name != "", do: hall_name
 
     {:noreply,
      socket

@@ -402,7 +402,7 @@ defmodule YouCongress.Workers.FreshQuoteDiscoveryPollingWorker do
 
   defp blank_to_nil(value) when is_binary(value) do
     value = String.trim(value)
-    if value == "", do: nil, else: value
+    if value != "", do: value
   end
 
   defp blank_to_nil(_value), do: nil

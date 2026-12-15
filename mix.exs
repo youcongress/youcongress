@@ -67,6 +67,7 @@ defmodule YouCongress.MixProject do
       {:oban, "~> 2.24"},
       {:oban_web, "~> 2.13"},
       {:igniter, "~> 0.5", only: [:dev]},
+      {:burnish, "~> 0.1", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7.5", only: [:dev, :test], runtime: false},
       {:sobelow, "~> 0.19", only: [:dev, :test], runtime: false},
       {:slugify, "~> 1.3.1"},

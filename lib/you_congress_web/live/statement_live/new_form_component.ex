@@ -169,9 +169,8 @@ defmodule YouCongressWeb.StatementLive.NewFormComponent do
     %{assigns: %{current_user: current_user}} = socket
 
     user_id =
-      case current_user do
-        nil -> nil
-        _ -> current_user.id
+      if current_user != nil do
+        current_user.id
       end
 
     case Statements.create_statement(%{

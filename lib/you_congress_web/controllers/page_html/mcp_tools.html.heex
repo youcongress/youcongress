@@ -6,8 +6,7 @@
     <code>view</code>
     to rankings, communities, council, or recommendations. Council and recommendation reads take <code>author_id</code>. Ranking filters are <code>scope</code>, <code>community</code>,
     <code>nominators</code>
-    (country ID or unknown), and <code>nominees</code>
-    (country ID or unknown).
+    (country ID or unknown), and <code>nominees</code> (country ID or unknown).
   </p>
   <p>
     <code>trust_requests</code>
@@ -314,8 +313,7 @@ build_llms_txt/0 (page_controller.ex, served at /llms.txt), and vice versa. --%>
             name.
             Optional:<br /> • <code class="bg-gray-100 px-1 rounded">other_halls</code>
             - string of comma-separated values.<br /> Returns the updated
-            <code class="bg-gray-100 px-1 rounded">statement</code>
-            (id, title, main_hall, halls).
+            <code class="bg-gray-100 px-1 rounded">statement</code> (id, title, main_hall, halls).
           </dd>
         </div>
       </dl>
@@ -373,8 +371,7 @@ build_llms_txt/0 (page_controller.ex, served at /llms.txt), and vice versa. --%>
           </dt>
           <dd class="text-gray-700">
             Create a new author profile. Fields: <code class="bg-gray-100 px-1 rounded">name</code>, <code class="bg-gray-100 px-1 rounded">one_line_bio</code>, <code class="bg-gray-100 px-1 rounded">twitter_username</code>, <code class="bg-gray-100 px-1 rounded">wikipedia_url</code>, <code class="bg-gray-100 px-1 rounded">country_id</code>, or legacy
-            <code class="bg-gray-100 px-1 rounded">country</code>
-            name/code.
+            <code class="bg-gray-100 px-1 rounded">country</code> name/code.
           </dd>
         </div>
         <div class="pl-4">
@@ -555,8 +552,7 @@ build_llms_txt/0 (page_controller.ex, served at /llms.txt), and vice versa. --%>
             as <code class="bg-gray-100 px-1 rounded">offset</code>
             to continue; a null <code class="bg-gray-100 px-1 rounded">next_offset</code>
             marks the last page.
-            Use <code class="bg-gray-100 px-1 rounded">count</code>
-            to change the page size.
+            Use <code class="bg-gray-100 px-1 rounded">count</code> to change the page size.
           </dd>
         </div>
         <div class="pl-4">
@@ -575,8 +571,7 @@ build_llms_txt/0 (page_controller.ex, served at /llms.txt), and vice versa. --%>
             ("desc" by default, or "asc"); <code class="bg-gray-100 px-1 rounded">last_id</code>
             (when <code class="bg-gray-100 px-1 rounded">has_more</code>
             is true, pass the
-            response's <code class="bg-gray-100 px-1 rounded">last_id</code>
-            to get the next
+            response's <code class="bg-gray-100 px-1 rounded">last_id</code> to get the next
             page).
           </dd>
         </div>

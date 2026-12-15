@@ -139,7 +139,7 @@ defmodule YouCongress.Councils do
 
       case result do
         {:ok, {council, affected_authors}} ->
-          unless Keyword.get(opts, :refresh) == :async,
+          if Keyword.get(opts, :refresh) != :async,
             do: PeopleLists.refresh_authors(affected_authors)
 
           YouCongress.Track.event("Council saved", user)

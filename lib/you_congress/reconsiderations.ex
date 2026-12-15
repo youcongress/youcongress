@@ -864,7 +864,7 @@ defmodule YouCongress.Reconsiderations do
   defp normalize_comment(_), do: {:error, :invalid_answers}
 
   defp validate_response_statements(responses, statement_ids) do
-    response_ids = responses |> Enum.map(&elem(&1, 0)) |> MapSet.new()
+    response_ids = responses |> MapSet.new(&elem(&1, 0))
 
     if response_ids == MapSet.new(statement_ids),
       do: :ok,

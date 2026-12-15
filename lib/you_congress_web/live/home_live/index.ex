@@ -280,9 +280,7 @@ defmodule YouCongressWeb.HomeLive.Index do
       |> Enum.filter(&(&1.author_id in selected_delegate_ids))
       |> Enum.map(& &1.answer)
 
-    if Enum.empty?(votes) do
-      nil
-    else
+    if !Enum.empty?(votes) do
       counts = Enum.frequencies(votes)
 
       if Map.get(counts, :for, 0) == Map.get(counts, :against, 0) do
