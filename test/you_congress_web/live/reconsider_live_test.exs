@@ -670,9 +670,13 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
       |> element("#remove-reconsider-response")
       |> render_click()
 
-    assert html =~ "Your response and delegations have been removed."
+    assert html =~ "Removing your response and delegations"
+    assert html =~ ~s(id="reconsider-form")
+    refute html =~ ~s(id="reconsider-results")
+
+    assert_removal_finished(view)
     assert has_element?(view, "#reconsider-form")
-    refute has_element?(view, "#reconsider-results")
+    assert has_element?(view, "#reconsider-form button[type=submit]:not([disabled])")
   end
 
   test "publishes the comment with the response and restores a pre-existing public opinion on removal",
@@ -719,6 +723,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert vote.answer == :for
 
     render_click(view, "remove-response")
+    assert_removal_finished(view)
     refute Repo.get(Opinion, vote.opinion_id)
     restored = YouCongress.Votes.get_current_user_vote(id, user.author_id)
     assert restored.opinion_id == original.opinion_id
@@ -1076,6 +1081,21 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     })
 
     assert_redirect(settings_view, "/reconsider/new")
+  end
+
+  defp assert_removal_finished(view) do
+    assert Enum.any?(1..100, fn _ ->
+             if has_element?(
+                  view,
+                  "#flash-info",
+                  "Your response and delegations have been removed."
+                ) do
+               true
+             else
+               Process.sleep(10)
+               false
+             end
+           end)
   end
 
   defp creator_fixture do

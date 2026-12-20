@@ -29,6 +29,7 @@ defmodule YouCongress.Application do
        }},
       # Start the Ecto repository
       YouCongress.Repo,
+      {Task.Supervisor, name: YouCongress.TaskSupervisor},
       # In-memory ETS cache (per-node, TTL based)
       YouCongress.Cache,
       # Start the PubSub system

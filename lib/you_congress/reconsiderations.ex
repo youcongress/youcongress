@@ -276,13 +276,16 @@ defmodule YouCongress.Reconsiderations do
     end
   end
 
-  def remove_response(%Reconsideration{} = reconsideration, %User{} = user) do
+  def remove_response(%Reconsideration{} = reconsideration, %User{} = user, response_id \\ nil) do
     Repo.transaction(fn ->
       # Publication, deletion, and consent withdrawal also lock this user row.
       user = Repo.one!(from u in User, where: u.id == ^user.id, lock: "FOR UPDATE")
       responses = responses_for_author(reconsideration.id, user.author_id)
 
-      if responses == [], do: Repo.rollback(:not_submitted)
+      # A removal queued by an older view must never delete a replacement response.
+      if responses == [] or (response_id && not Enum.any?(responses, &(&1.id == response_id))) do
+        Repo.rollback(:not_submitted)
+      end
 
       remove_saved_response(reconsideration, user, responses)
     end)

@@ -2,6 +2,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   use YouCongressWeb, :live_view
 
   alias YouCongress.Accounts
+  alias YouCongress.Accounts.User
   alias YouCongress.Authors
   alias YouCongress.Delegations
   alias YouCongress.Reconsiderations
@@ -46,6 +47,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:new_person_form, new_person_form())
       |> assign(:new_person_error, nil)
       |> assign(:show_auth, false)
+      |> assign(:removal_ref, nil)
       |> assign(:load_video, false)
       |> assign(:pending_actions, nil)
       |> assign(:page_title, reconsideration.title)
@@ -91,6 +93,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
   def handle_event("unload-video", _params, socket) do
     {:noreply, assign(socket, :load_video, false)}
+  end
+
+  def handle_event("submit", _params, %{assigns: %{removal_ref: ref}} = socket)
+      when is_reference(ref) do
+    {:noreply, socket}
   end
 
   def handle_event("submit", %{"response" => params}, socket) do
@@ -287,32 +294,60 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     end
   end
 
-  def handle_event("remove-response", _params, %{assigns: %{current_user: nil}} = socket) do
-    {:noreply, socket}
+  def handle_event(
+        "remove-response",
+        _params,
+        %{assigns: %{completed: true, current_user: %User{} = user}} = socket
+      ) do
+    %{reconsideration: reconsideration, personal_responses: responses} = socket.assigns
+
+    [response | _] = Map.values(responses)
+    response_id = response.id
+
+    # Keep an accepted removal running if the participant leaves the page.
+    task =
+      Task.Supervisor.async_nolink(YouCongress.TaskSupervisor, fn ->
+        Reconsiderations.remove_response(reconsideration, user, response_id)
+      end)
+
+    {:noreply,
+     socket
+     |> clear_flash()
+     |> assign(
+       removal_ref: task.ref,
+       completed: false,
+       show_results: false,
+       form_params: @empty_response_params,
+       selected_extra_delegates: [],
+       new_people: []
+     )}
   end
 
-  def handle_event("remove-response", _params, socket) do
-    case Reconsiderations.remove_response(
-           socket.assigns.reconsideration,
-           socket.assigns.current_user
-         ) do
+  def handle_event("remove-response", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({ref, result}, %{assigns: %{removal_ref: ref}} = socket)
+      when is_reference(ref) do
+    Process.demonitor(ref, [:flush])
+    {:noreply, finish_removal(socket, result)}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %{assigns: %{removal_ref: ref}} = socket) do
+    {:noreply, finish_removal(socket, {:error, reason})}
+  end
+
+  defp finish_removal(socket, result) do
+    socket = socket |> assign(:removal_ref, nil) |> assign_participation()
+
+    case result do
       {:ok, :removed} ->
-        {:noreply,
-         socket
-         |> put_flash(:info, "Your response and delegations have been removed.")
-         |> assign(
-           form_params: @empty_response_params,
-           selected_extra_delegates: [],
-           new_people: []
-         )
-         |> assign_participation()}
+        put_flash(socket, :info, "Your response and delegations have been removed.")
 
       {:error, :not_submitted} ->
-        {:noreply, assign_participation(socket)}
+        socket
 
       {:error, _reason} ->
-        {:noreply,
-         put_flash(socket, :error, "We could not remove your response. Please try again.")}
+        put_flash(socket, :error, "We could not remove your response. Please try again.")
     end
   end
 
@@ -1472,10 +1507,15 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </p>
           </div>
 
+          <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
+            Removing your response and delegations…
+          </p>
+
           <button
             :if={VotingConsent.accepted?(@current_user)}
             type="submit"
-            class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500"
+            disabled={@removal_ref != nil}
+            class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
           >
             Save my response
           </button>

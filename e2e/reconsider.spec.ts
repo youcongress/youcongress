@@ -106,6 +106,7 @@ test('Reconsider publishes an optional after-vote comment and deletes it with th
   await expect(page.locator('#reconsider-form')).toBeVisible();
   await expect(response).toHaveCount(0);
   await expect(page.locator('#reconsider-form input[type=radio]:checked')).toHaveCount(0);
+  await expect(page.getByText('Your response and delegations have been removed.')).toBeVisible();
   await live(page, seed.statement.path);
   await expect(page.getByText(comment, { exact: true })).toHaveCount(0);
 });
