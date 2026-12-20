@@ -893,64 +893,64 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(
              view,
              "label[for=reconsideration_title]",
-             "Title (maximum 180 characters)"
+             "Title (maximum 90 characters)"
            )
 
-    assert has_element?(view, "#title-count", "0 / 180")
+    assert has_element?(view, "#title-count", "0 / 90")
 
     assert has_element?(
              view,
              "label[for=reconsideration_description]",
-             "Short description (maximum 1000 characters)"
+             "Short description (maximum 400 characters)"
            )
 
-    assert has_element?(view, "#description-count", "0 / 1000")
+    assert has_element?(view, "#description-count", "0 / 400")
     select_statement(view, context.statement, "private cars")
 
-    description = String.duplicate("a", 1_001)
+    description = String.duplicate("a", 401)
 
     html =
       render_submit(view, "save", %{
         "reconsideration" => %{
-          "title" => String.duplicate("b", 181),
+          "title" => String.duplicate("b", 91),
           "description" => description,
           "content_url" => "https://example.com/long-description",
           "content_type" => "article"
         }
       })
 
-    assert has_element?(view, "#title-count", "181 / 180")
-    assert html =~ "should be at most 180 character(s)"
+    assert has_element?(view, "#title-count", "91 / 90")
+    assert html =~ "should be at most 90 character(s)"
     assert has_element?(view, "#reconsideration_description", description)
-    assert has_element?(view, "#description-count", "1001 / 1000")
+    assert has_element?(view, "#description-count", "401 / 400")
 
     assert has_element?(
              view,
              "[phx-feedback-for='reconsideration[description]']",
-             "should be at most 1000 character(s)"
+             "should be at most 400 character(s)"
            )
 
     refute html =~ "%{count}"
 
     view
     |> element("#reconsideration_title")
-    |> render_change(%{"reconsideration" => %{"title" => "A long description"}})
+    |> render_change(%{"reconsideration" => %{"title" => String.duplicate("b", 90)}})
 
-    assert has_element?(view, "#title-count", "18 / 180")
-    refute render(view) =~ "should be at most 180 character(s)"
-    assert render(view) =~ "should be at most 1000 character(s)"
+    assert has_element?(view, "#title-count", "90 / 90")
+    refute render(view) =~ "should be at most 90 character(s)"
+    assert render(view) =~ "should be at most 400 character(s)"
 
-    edited = String.duplicate("😀", 998) <> "e\u0301"
+    edited = String.duplicate("😀", 398) <> "e\u0301"
 
     view
     |> element("#reconsideration_description")
     |> render_change(%{"reconsideration" => %{"description" => edited}})
 
-    assert has_element?(view, "#description-count", "1000 / 1000")
+    assert has_element?(view, "#description-count", "400 / 400")
     refute render(view) =~ "should be at most"
 
     view |> form("#new-reconsider-form") |> render_submit()
-    assert_redirect(view, "/@#{context.creator.author.username}/r/a-long-description")
+    assert_redirect(view, "/@#{context.creator.author.username}/r/#{String.duplicate("b", 70)}")
   end
 
   test "statements and delegates can be searched, selected, and removed",

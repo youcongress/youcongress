@@ -16,7 +16,7 @@ test('creator sees their page; admin adds, changes and removes its group', async
   const key = randomUUID().slice(0, 8);
   const title = `List management ${key}`;
   await logIn(page, seed, seed.creatorEmail, '/reconsider/new');
-  await page.getByLabel('Title (maximum 180 characters)', { exact: true }).fill(title);
+  await page.getByLabel('Title (maximum 90 characters)', { exact: true }).fill(title);
   await page.getByLabel('Article or video URL').fill('https://example.com/list-article');
   await page.locator('#statement-search').fill('plant more trees');
   await page.locator(`#statement-result-${seed.statement.id}`).click();

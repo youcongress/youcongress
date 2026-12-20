@@ -10,7 +10,7 @@ test('admin creates a group and linked reconsider; a voter joins and leaves', as
   await page.getByRole('button', { name: 'Create group', exact: true }).click();
   await expect(page).toHaveURL(`/groups/${slug}`);
   await live(page, '/reconsider/new');
-  await page.getByLabel('Title (maximum 180 characters)', { exact: true }).fill(title);
+  await page.getByLabel('Title (maximum 90 characters)', { exact: true }).fill(title);
   await page.getByLabel('Article or video URL').fill('https://example.com/group-article');
   await page.getByLabel('Group', { exact: true }).selectOption({ label: slug });
   await page.locator('#statement-search').fill('plant more trees');

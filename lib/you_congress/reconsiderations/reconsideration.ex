@@ -34,8 +34,8 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
     timestamps()
   end
 
-  def character_limit(:title), do: 180
-  def character_limit(:description), do: 1_000
+  def character_limit(:title), do: 90
+  def character_limit(:description), do: 400
 
   def changeset(reconsideration, attrs) do
     reconsideration

@@ -116,12 +116,12 @@ test('creates a Reconsider page with a searchable statement and suggested delega
   await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   // The generated URL used to end in a hyphen when cut at character 70.
   const title = `Browser Reconsider ${randomUUID().slice(0, 8)} how urban forests can improve air quality in cities`;
-  await page.getByLabel('Title (maximum 180 characters)', { exact: true }).fill(title);
-  await expect(page.locator('#title-count')).toHaveText(`${title.length} / 180`);
-  const description = page.getByLabel('Short description (maximum 1000 characters)');
-  await description.fill('a'.repeat(1001));
-  await expect(page.locator('#description-count')).toHaveText('1001 / 1000');
-  await expect(description).toHaveValue('a'.repeat(1001));
+  await page.getByLabel('Title (maximum 90 characters)', { exact: true }).fill(title);
+  await expect(page.locator('#title-count')).toHaveText(`${title.length} / 90`);
+  const description = page.getByLabel('Short description (maximum 400 characters)');
+  await description.fill('a'.repeat(401));
+  await expect(page.locator('#description-count')).toHaveText('401 / 400');
+  await expect(description).toHaveValue('a'.repeat(401));
   await page.getByLabel('Article or video URL').fill('https://example.com/urban-trees');
   await page.locator('#statement-search').fill('plant more trees');
   await page.locator(`#statement-result-${seed.statement.id}`).click();
@@ -129,10 +129,10 @@ test('creates a Reconsider page with a searchable statement and suggested delega
   await page.locator('#delegate-search').fill(seed.person.name);
   await page.locator(`#delegate-result-${seed.person.id}`).click();
   await page.getByRole('button', { name: 'Create Reconsider page' }).click();
-  await expect(page.getByText('should be at most 1000 character(s)')).toBeVisible();
-  await expect(description).toHaveValue('a'.repeat(1001));
+  await expect(page.getByText('should be at most 400 character(s)')).toBeVisible();
+  await expect(description).toHaveValue('a'.repeat(401));
   await description.fill('Consider the evidence.');
-  await expect(page.locator('#description-count')).toHaveText('22 / 1000');
+  await expect(page.locator('#description-count')).toHaveText('22 / 400');
   await page.getByRole('button', { name: 'Create Reconsider page' }).click();
   await expect(page).toHaveURL(/\/@e2ecreator\/r\//);
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
