@@ -1031,33 +1031,40 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 </div>
               </div>
             </div>
-            <div
+            <details
+              id={"reconsider-comment-field-#{item.statement_id}"}
               data-reconsider-comment-field
               hidden={is_nil(selected_answer(@form_params, item.statement_id, :after))}
-              class="mt-4 space-y-2"
+              phx-mounted={JS.ignore_attributes("open")}
+              class="mt-4"
             >
-              <label
-                for={"reconsider-comment-#{item.statement_id}"}
-                class="block text-sm font-semibold text-gray-700"
-              >
-                Public comment (optional)
-              </label>
-              <textarea
-                id={"reconsider-comment-#{item.statement_id}"}
-                name={"response[answers][#{item.statement_id}][comment]"}
-                aria-describedby={"reconsider-comment-disclosure-#{item.statement_id}"}
-                data-reconsider-comment
-                rows="3"
-                class="block w-full rounded-md border-gray-300"
-              >{drafted_comment(@form_params, item.statement_id)}</textarea>
-              <p
-                id={"reconsider-comment-disclosure-#{item.statement_id}"}
-                class="text-sm text-gray-600"
-              >
-                Saving with a comment publishes it and your after-vote under your name.
-                Leave it blank to keep your Reconsider vote private.
-              </p>
-            </div>
+              <summary class="w-fit cursor-pointer text-sm text-gray-500 hover:text-gray-700 hover:underline">
+                Explain why
+              </summary>
+              <div class="mt-2 space-y-2">
+                <label
+                  for={"reconsider-comment-#{item.statement_id}"}
+                  class="block text-sm font-semibold text-gray-700"
+                >
+                  Public comment (optional)
+                </label>
+                <textarea
+                  id={"reconsider-comment-#{item.statement_id}"}
+                  name={"response[answers][#{item.statement_id}][comment]"}
+                  aria-describedby={"reconsider-comment-disclosure-#{item.statement_id}"}
+                  data-reconsider-comment
+                  rows="3"
+                  class="block w-full rounded-md border-gray-300"
+                >{drafted_comment(@form_params, item.statement_id)}</textarea>
+                <p
+                  id={"reconsider-comment-disclosure-#{item.statement_id}"}
+                  class="text-sm text-gray-600"
+                >
+                  Saving with a comment publishes it and your after-vote under your name.
+                  Leave it blank to keep your Reconsider vote private.
+                </p>
+              </div>
+            </details>
           </fieldset>
 
           <fieldset

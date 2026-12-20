@@ -93,6 +93,9 @@ export default {
     this.el.addEventListener('keydown', this.onSearchKey)
     this.el.addEventListener('click', this.onClick)
     this.updated()
+    this.el.querySelectorAll(commentSelector).forEach(input => {
+      if (input.value.trim()) input.closest('details').open = true
+    })
     this.renderDraftDelegates()
     this.resumeDraft()
   },

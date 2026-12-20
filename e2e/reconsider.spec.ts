@@ -8,6 +8,7 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   const comment = page.locator(`#reconsider-comment-${seed.statement.id}`);
   await expect(comment).toBeHidden();
   await page.locator(`input[name="response[answers][${seed.statement.id}][after]"][value=for]`).locator('..').click();
+  await page.getByText('Explain why', { exact: true }).click();
   await comment.fill('My guest draft');
   await page.reload();
   await expect(before).toBeChecked();
@@ -48,6 +49,7 @@ test('a guest Reconsider draft saves after email signup and voting consent', asy
   const comment = `My signup comment ${randomUUID()}`;
   await statement.locator('input[name$="[before]"][value=against]').locator('..').click();
   await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await statement.getByText('Explain why', { exact: true }).click();
   await statement.getByRole('textbox', { name: 'Public comment (optional)' }).fill(comment);
   await page.getByRole('link', { name: 'Sign up with email' }).click();
   await completeEmailSignup(page, { enableVoting: true });
@@ -74,12 +76,16 @@ test('an incomplete draft stays editable after signup and voting consent', async
 test('Reconsider publishes an optional after-vote comment and deletes it with the response', async ({ page, seed }) => {
   await newVoter(page, seed.reconsiderPath);
   const statement = page.locator(`#statement-${seed.statement.id}`);
+  const explainWhy = statement.getByText('Explain why', { exact: true });
   const textarea = statement.getByRole('textbox', { name: 'Public comment (optional)' });
   const comment = `My public opinion ${randomUUID()}`;
-  await expect(textarea).toHaveCount(0);
+  await expect(explainWhy).toBeHidden();
   await statement.locator('input[name$="[before]"][value=against]').locator('..').click();
-  await expect(textarea).toHaveCount(0);
+  await expect(explainWhy).toBeHidden();
   await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await expect(explainWhy).toBeVisible();
+  await expect(textarea).toBeHidden();
+  await explainWhy.click();
   await expect(textarea).toBeVisible();
   await textarea.fill(comment);
   await page.getByRole('button', { name: 'Save my response' }).click();
