@@ -35,6 +35,7 @@ For port 4006, run `PORT=4006 mix phx.server`. Run migrations before starting a 
 - Run `mix check` for formatting, compilation, assets, linting, tests, and security scanning.
 - Run `mix precommit` before committing; it also audits dependencies and checks test coverage. `mix ci` runs the same checks. These commands use the test database; dependency auditing needs network access and Hex 2.5.1 or newer.
 - Run `./scripts/test_all.sh` for dependency auditing, automatic formatting, compilation, asset builds, strict Credo checks, tests with coverage, security scanning, TypeScript checks, and browser tests. Install the browser test dependencies below first; the script stops at the first failed check.
+- Run `EXUNIT_PARTITIONS=4 ./scripts/test_all.sh` to run ExUnit in four parallel processes with separate test databases and one combined coverage check. Use `EXUNIT_PARTITIONS=4 ./scripts/test_exunit.sh` for ExUnit alone. Each parallel run prints the directory under `cover/` containing its logs and coverage report.
 - Pick an [issue](https://github.com/youcongress/youcongress/issues), or email hector@youcongress.org to help validate quotes.
 
 ## Browser tests

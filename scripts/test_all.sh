@@ -9,7 +9,7 @@ mix format
 mix compile --warnings-as-errors
 mix assets.build
 mix credo --strict
-mix test --cover
+./scripts/test_exunit.sh
 mix sobelow --config
 npm run test:e2e:types
 npm run test:e2e

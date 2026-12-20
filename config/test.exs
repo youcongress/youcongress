@@ -16,6 +16,12 @@ config :you_congress, YouCongress.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 10
 
+if coverage_dir = System.get_env("YOUCONGRESS_COVERAGE_DIR") do
+  config :ex_unit,
+    failures_manifest_path:
+      Path.join(coverage_dir, "failures-#{System.get_env("MIX_TEST_PARTITION")}")
+end
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :you_congress, YouCongressWeb.Endpoint,
