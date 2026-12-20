@@ -3,6 +3,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
 
   alias YouCongress.Authors
   alias YouCongress.Reconsiderations
+  alias YouCongress.Reconsiderations.Reconsideration
   alias YouCongress.Statements
 
   @search_limit 8
@@ -217,7 +218,17 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     end
   end
 
-  @impl true
+  def handle_event("change-text", %{"reconsideration" => params}, socket) do
+    form = socket.assigns.form
+    changes = Map.take(params, ~w(title description))
+
+    errors =
+      Enum.reject(form.errors, fn {field, _} -> Map.has_key?(changes, to_string(field)) end)
+
+    form = to_form(Map.merge(form.params, changes), as: :reconsideration, errors: errors)
+    {:noreply, assign(socket, :form, form)}
+  end
+
   def handle_event("save", %{"reconsideration" => params}, socket) do
     params =
       params
@@ -235,8 +246,8 @@ defmodule YouCongressWeb.ReconsiderLive.New do
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
          socket
-         |> assign(:form, to_form(params, as: :reconsideration))
-         |> assign(:error_message, changeset_error(changeset))}
+         |> assign(:form, to_form(params, as: :reconsideration, errors: changeset.errors))
+         |> assign(:error_message, form_error(changeset))}
 
       {:error, message} when is_binary(message) ->
         {:noreply,
@@ -252,10 +263,19 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     end
   end
 
-  defp changeset_error(changeset) do
-    case Ecto.Changeset.traverse_errors(changeset, &translate_error/1) do
-      errors when map_size(errors) == 0 -> "Please check the information and try again."
-      errors -> errors |> Map.values() |> List.flatten() |> List.first()
+  defp form_error(changeset) do
+    cond do
+      changeset.errors[:slug] ->
+        "We couldn't create a page URL from this title. Please try another title."
+
+      changeset.errors[:creator_id] ->
+        "We couldn't find your creator account. Please sign in again."
+
+      not match?(%Reconsideration{}, changeset.data) ->
+        "Please check the selected statements and people."
+
+      true ->
+        nil
     end
   end
 
@@ -328,6 +348,45 @@ defmodule YouCongressWeb.ReconsiderLive.New do
 
   defp author_username(_author), do: nil
 
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :type, :string, required: true
+  attr :label, :string, required: true
+  attr :rest, :global, include: ~w(placeholder required)
+
+  defp counted_input(assigns) do
+    # Match the Unicode code points counted by Ecto's validate_length/3.
+    count = (assigns.field.value || "") |> String.to_charlist() |> length()
+
+    assigns =
+      assigns
+      |> assign(:count, count)
+      |> assign(:limit, Reconsideration.character_limit(assigns.field.field))
+      |> assign(:count_id, "#{assigns.field.field}-count")
+
+    ~H"""
+    <div>
+      <.input
+        field={@field}
+        type={@type}
+        label={"#{@label} (maximum #{@limit} characters)"}
+        phx-change="change-text"
+        phx-debounce="150"
+        aria-describedby={@count_id}
+        {@rest}
+      />
+      <p
+        id={@count_id}
+        class={[
+          "mt-1 text-right text-xs",
+          if(@count > @limit, do: "font-semibold text-red-700", else: "text-gray-500")
+        ]}
+      >
+        {@count} / {@limit}
+      </p>
+    </div>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -342,6 +401,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
       <.simple_form for={@form} id="new-reconsider-form" phx-submit="save">
         <div
           :if={@error_message}
+          role="alert"
           class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
           {@error_message}
@@ -354,8 +414,8 @@ defmodule YouCongressWeb.ReconsiderLive.New do
           label="Group"
           options={[{"No group", ""} | Enum.map(@groups, &{&1.name, &1.id})]}
         />
-        <.input field={@form[:title]} type="text" label="Title" required />
-        <.input
+        <.counted_input field={@form[:title]} type="text" label="Title" required />
+        <.counted_input
           field={@form[:description]}
           type="textarea"
           label="Short description"

@@ -494,6 +494,31 @@ defmodule YouCongress.ReconsiderationsTest do
     assert Authors.get_author_by(name: "Blocked creation") == nil
   end
 
+  test "generated slugs stay valid at a word boundary and when the title has no letters or digits",
+       context do
+    prefix = String.duplicate("a", 69)
+    title = prefix <> " and more"
+
+    for {title, expected_slug} <- [{title, prefix}, {title, prefix <> "-2"}, {"?!", "reconsider"}] do
+      attrs = %{
+        "title" => title,
+        "content_url" => "https://example.com/read",
+        "content_type" => "article"
+      }
+
+      assert {:ok, page} =
+               Reconsiderations.create_reconsideration(
+                 context.creator,
+                 attrs,
+                 [context.first_statement.id],
+                 []
+               )
+
+      assert page.title == title
+      assert page.slug == expected_slug
+    end
+  end
+
   test "creates a page from shareable statement and author references", context do
     attrs = %{
       "title" => "A referenced experience",

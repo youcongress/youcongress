@@ -1077,7 +1077,14 @@ defmodule YouCongress.Reconsiderations do
   defp unwrap_transaction({:error, reason}), do: {:error, reason}
 
   defp unique_slug(title) do
-    base = title |> to_string() |> Slug.slugify() |> String.slice(0, 70)
+    base =
+      title
+      |> to_string()
+      |> Slug.slugify()
+      |> to_string()
+      |> String.slice(0, 70)
+      |> String.trim_trailing("-")
+
     base = if base == "", do: "reconsider", else: base
     find_unique_slug(base, 1)
   end

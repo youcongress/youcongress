@@ -34,6 +34,9 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
     timestamps()
   end
 
+  def character_limit(:title), do: 180
+  def character_limit(:description), do: 1_000
+
   def changeset(reconsideration, attrs) do
     reconsideration
     |> cast(attrs, [
@@ -48,8 +51,8 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
       :published
     ])
     |> validate_required([:title, :slug, :content_url, :content_type, :creator_id])
-    |> validate_length(:title, max: 180)
-    |> validate_length(:description, max: 1_000)
+    |> validate_length(:title, max: character_limit(:title))
+    |> validate_length(:description, max: character_limit(:description))
     |> validate_format(:slug, ~r/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     |> validate_content_url()
     |> unique_constraint(:slug)
