@@ -28,8 +28,11 @@ defmodule YouCongressWeb.Router do
     plug(YouCongressWeb.Plugs.MCPClusterGuard)
   end
 
-  # Public image responses do not need sessions or the HTML browser pipeline.
+  # Public feed readers and image clients do not need the HTML browser pipeline.
   scope "/", YouCongressWeb do
+    get("/@:username/rss", AuthorFeedController, :show)
+    get("/x/:twitter_username/rss", AuthorFeedController, :show)
+    get("/a/:id/rss", AuthorFeedController, :show)
     get("/reconsider/:slug/thumbnail", ReconsiderController, :thumbnail)
   end
 

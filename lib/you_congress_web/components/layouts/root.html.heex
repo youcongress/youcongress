@@ -42,6 +42,7 @@
       <link rel="canonical" href={assigns[:canonical_url]} />
       <meta property="og:url" content={assigns[:canonical_url]} />
     <% end %>
+    <link :if={assigns[:rss_url]} rel="alternate" type="application/rss+xml" href={@rss_url} />
     <meta property="og:type" content={assigns[:og_type] || "website"} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="YouCongress" />

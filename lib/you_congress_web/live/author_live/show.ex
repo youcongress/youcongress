@@ -235,8 +235,11 @@ defmodule YouCongressWeb.AuthorLive.Show do
   # "what does {name} say about {topic}" queries. Authors without a real
   # name are thin pages and get noindex instead.
   defp assign_page_meta(socket, :show, author, name, halls) do
+    canonical_url = SEO.author_url(author)
+
     socket
-    |> assign(:canonical_url, SEO.author_url(author))
+    |> assign(:canonical_url, canonical_url)
+    |> assign(:rss_url, canonical_url <> "/rss")
     |> assign(:og_type, "profile")
     |> assign(:page_image, url(~p"/images/social-author.png"))
     |> assign(:page_image_alt, "Sourced quotes and positions from #{name} on YouCongress")

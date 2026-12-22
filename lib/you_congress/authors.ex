@@ -190,6 +190,9 @@ defmodule YouCongress.Authors do
       opts,
       base_query,
       fn
+        {:id, id}, query ->
+          from a in query, where: a.id == ^id
+
         {:name, name}, query ->
           from a in query, where: a.name == ^name
 
