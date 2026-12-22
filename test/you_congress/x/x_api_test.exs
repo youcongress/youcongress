@@ -42,7 +42,7 @@ defmodule YouCongress.X.XAPITest do
     end
   end
 
-  describe "fetch_user_by_username/1" do
+  describe "public user lookups" do
     setup do
       previous_token = Application.get_env(:you_congress, :x_bearer_token)
       Application.put_env(:you_congress, :x_bearer_token, "test-token")
@@ -55,6 +55,19 @@ defmodule YouCongress.X.XAPITest do
       end)
 
       :ok
+    end
+
+    test "fetch_user_by_id/1 requests the stable ID and normalizes the response" do
+      with_mock Req,
+        get: fn url, opts ->
+          assert URI.parse(url).path == "/2/users/123"
+          assert {"Authorization", "Bearer test-token"} in opts[:headers]
+          data = %{"id" => "123", "username" => "new_handle"}
+          {:ok, %Req.Response{status: 200, body: %{"data" => data}}}
+        end do
+        assert {:ok, %{twitter_id_str: "123", twitter_username: "new_handle"}} =
+                 XAPI.fetch_user_by_id("123")
+      end
     end
 
     test "returns user not found for 404 X API responses" do

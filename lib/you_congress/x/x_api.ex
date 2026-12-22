@@ -97,10 +97,15 @@ defmodule YouCongress.X.XAPI do
   Fetches public user information from X API by username (app-only auth).
   Returns user data including id, username, name, and profile_image_url.
   """
-  def fetch_user_by_username(username) do
+  def fetch_user_by_username(username), do: fetch_public_user("by/username/#{username}")
+
+  @doc "Fetches a public X profile by stable user ID (app-only auth)."
+  def fetch_user_by_id(id), do: fetch_public_user(id)
+
+  defp fetch_public_user(path) do
     with {:ok, token} <- app_bearer_token() do
       url =
-        "https://api.twitter.com/2/users/by/username/#{username}?user.fields=id,username,name,profile_image_url,description,public_metrics,verified,location"
+        "https://api.twitter.com/2/users/#{path}?user.fields=id,username,name,profile_image_url,description,public_metrics,verified,location"
 
       case Req.get(
              url,
@@ -112,7 +117,7 @@ defmodule YouCongress.X.XAPI do
           {:ok, normalize_user_data(user_data)}
 
         {:ok, %Req.Response{} = response} ->
-          handle_user_fetch_error(username, response)
+          handle_user_fetch_error(path, response)
 
         {:error, reason} ->
           Logger.error("X user fetch request failed: #{inspect(reason)}")
@@ -121,11 +126,9 @@ defmodule YouCongress.X.XAPI do
     end
   end
 
-  defp handle_user_fetch_error(username, %Req.Response{status: status, body: body}) do
+  defp handle_user_fetch_error(path, %Req.Response{status: status, body: body}) do
     if user_not_found_response?(status, body) do
-      Logger.error(
-        "X user not found: username=#{username}, status=#{status}, body=#{inspect(body)}"
-      )
+      Logger.error("X user not found: path=#{path}, status=#{status}, body=#{inspect(body)}")
 
       {:error, "User not found"}
     else

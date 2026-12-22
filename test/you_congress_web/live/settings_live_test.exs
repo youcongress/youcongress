@@ -28,6 +28,8 @@ defmodule YouCongressWeb.SettingsLiveTest do
       {:ok, settings_live, html} = live(conn, ~p"/settings")
       assert html =~ "Settings"
       assert html =~ "Name: Someone"
+      assert html =~ "Signing in with X doesn’t update your name or bio."
+      assert html =~ "To edit them here, set a password"
       assert html =~ "YouCongress username"
       assert html =~ "author[username]"
       assert has_element?(settings_live, "#username-form")

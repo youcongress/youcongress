@@ -19,6 +19,7 @@ defmodule YouCongress.Authors do
   alias YouCongress.VoteVerifications.VoteVerification
   alias YouCongress.Workers.SetAuthorXProfileDataWorker
   alias YouCongress.Workers.SetAuthorWikidataWorker
+  alias YouCongress.X.XAPI
 
   @profile_merge_fields [
     :name,
@@ -39,7 +40,6 @@ defmodule YouCongress.Authors do
   ]
 
   @x_profile_fields [
-    :twitter_id_str,
     :description,
     :followers_count,
     :friends_count,
@@ -222,12 +222,7 @@ defmodule YouCongress.Authors do
   end
 
   defp lock_and_link(author, field, value) do
-    locked =
-      Author
-      |> where([a], a.id == ^author.id)
-      |> lock("FOR UPDATE")
-      |> Repo.one() || author
-
+    locked = lock_author(author.id) || author
     current = Map.get(locked, field)
 
     cond do
@@ -237,8 +232,12 @@ defmodule YouCongress.Authors do
     end
   end
 
+  defp lock_author(id) do
+    Repo.one(from a in Author, where: a.id == ^id, lock: "FOR UPDATE")
+  end
+
   defp apply_link(author, field, value) do
-    case update_author(author, %{field => value}) do
+    case Repo.update(Author.changeset(author, %{field => value})) do
       {:ok, _author} -> {:ok, :linked}
       {:error, changeset} -> {:error, changeset}
     end
@@ -498,37 +497,80 @@ defmodule YouCongress.Authors do
   end
 
   @doc """
-  Fetches the author's profile from the X API using their X username and
-  updates X-sourced author fields. The profile image is only updated when the
-  author does not already have one.
-
-  ## Examples
-
-      iex> set_x_profile_data(author)
-      {:ok, %Author{}}
-
-      iex> set_x_profile_data(author_without_twitter_username)
-      {:error, :no_twitter_username}
-
+  Refreshes X profile fields by stable ID, using a username only when no ID
+  is stored. Preserves existing profile images and login identities.
   """
-  def set_x_profile_data(%Author{twitter_username: nil}),
-    do: {:error, :no_twitter_username}
+  def set_x_profile_data(%Author{} = author) do
+    case fetch_x_profile(author) do
+      {:ok, data} ->
+        apply_x_lookup(author, data[:twitter_id_str], fn current ->
+          case x_profile_attrs(current, data) do
+            attrs when map_size(attrs) == 0 -> {:error, :no_profile_image}
+            attrs -> update_author_from_x_profile(current, attrs)
+          end
+        end)
 
-  def set_x_profile_data(%Author{twitter_username: twitter_username} = author) do
-    case YouCongress.X.XAPI.fetch_user_by_username(twitter_username) do
-      {:ok, x_user_data} ->
-        attrs = x_profile_attrs(author, x_user_data)
-
-        if map_size(attrs) > 0 do
-          update_author_from_x_profile(author, attrs)
-        else
-          {:error, :no_profile_image}
-        end
+      {:error, "User not found"} ->
+        # Only a failed username lookup can establish that a handle is stale.
+        apply_x_lookup(author, nil, fn current ->
+          update_author_x_profile(current, %{twitter_username: nil})
+        end)
 
       {:error, reason} ->
         {:error, reason}
     end
   end
+
+  defp fetch_x_profile(%Author{twitter_id_str: id}) when id not in [nil, ""],
+    do: XAPI.fetch_user_by_id(id)
+
+  defp fetch_x_profile(%Author{twitter_username: username}) when username not in [nil, ""],
+    do: XAPI.fetch_user_by_username(username)
+
+  defp fetch_x_profile(_author), do: {:error, :no_twitter_username}
+
+  @doc "Fills in missing X details from Wikidata only if the identity still matches."
+  def set_x_from_wikidata(%Author{} = author, %{username: username, id_str: id}) do
+    apply_x_lookup(author, id, fn current ->
+      attrs = maybe_put_x_id(%{twitter_username: username}, current, id)
+      update_author(current, attrs)
+    end)
+  end
+
+  # A provider may have been linked while the remote request was in flight.
+  # Lock only after the request and keep the check and write in one transaction.
+  defp apply_x_lookup(author, fetched_id, update) do
+    Repo.transact(fn ->
+      current = lock_author(author.id)
+
+      cond do
+        is_nil(current) ->
+          {:ok, nil}
+
+        current.twitter_username != author.twitter_username ->
+          {:ok, current}
+
+        current.twitter_id_str != author.twitter_id_str ->
+          {:ok, current}
+
+        not blank_identifier?(current.twitter_id_str) and current.twitter_id_str != fetched_id ->
+          {:ok, current}
+
+        # Only explicit linking may add an X login to an existing user account.
+        blank_identifier?(current.twitter_id_str) and author_has_linked_user?(current.id) ->
+          {:ok, current}
+
+        true ->
+          update.(current)
+      end
+    end)
+  end
+
+  defp maybe_put_x_id(attrs, %Author{twitter_id_str: stored}, id)
+       when stored in [nil, ""] and id not in [nil, ""],
+       do: Map.put(attrs, :twitter_id_str, id)
+
+  defp maybe_put_x_id(attrs, _author, _id), do: attrs
 
   defp update_author_and_delete_twin_options(author_before, attrs) do
     changeset = reset_wikidata_if_url_changed(Author.changeset(author_before, attrs))
@@ -597,6 +639,7 @@ defmodule YouCongress.Authors do
     |> Enum.reduce(%{}, fn field, attrs ->
       put_present_x_attr(attrs, x_user_data, field)
     end)
+    |> maybe_put_x_id(author, x_user_data[:twitter_id_str])
     |> maybe_put_profile_image(author, x_user_data)
   end
 
@@ -637,7 +680,9 @@ defmodule YouCongress.Authors do
          twitter_id_str: twitter_id_str
        })
        when is_binary(twitter_id_str) and twitter_id_str != "" do
-    case Repo.get_by(Author, twitter_id_str: twitter_id_str) do
+    case Repo.one(
+           from a in Author, where: a.twitter_id_str == ^twitter_id_str, lock: "FOR UPDATE"
+         ) do
       %Author{id: ^current_author_id} -> nil
       %Author{} = author -> author
       nil -> nil
@@ -688,19 +733,12 @@ defmodule YouCongress.Authors do
   defp transfer_x_identity(%Author{} = current_author, %Author{} = old_author, attrs) do
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
-    Ecto.Multi.new()
-    |> Ecto.Multi.update_all(
-      :clear_old_author_x_identity,
+    Repo.update_all(
       from(a in Author, where: a.id == ^old_author.id),
       set: [twitter_id_str: nil, twitter_username: nil, updated_at: now]
     )
-    |> Ecto.Multi.update(:current_author, Author.changeset(current_author, attrs))
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{current_author: updated_author}} -> {:ok, updated_author}
-      {:error, :current_author, changeset, _changes} -> {:error, changeset}
-      {:error, _step, reason, _changes} -> {:error, reason}
-    end
+
+    update_author_x_profile(current_author, attrs)
   end
 
   defp update_author_x_profile(%Author{} = author, attrs) do

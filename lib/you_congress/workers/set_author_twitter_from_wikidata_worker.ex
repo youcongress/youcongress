@@ -47,12 +47,8 @@ defmodule YouCongress.Workers.SetAuthorTwitterFromWikidataWorker do
     end
   end
 
-  defp update_twitter(%Author{} = author, %{username: username, id_str: id_str}) do
-    attrs =
-      %{twitter_username: username}
-      |> maybe_put(:twitter_id_str, id_str)
-
-    case Authors.update_author(author, attrs) do
+  defp update_twitter(%Author{} = author, twitter) do
+    case Authors.set_x_from_wikidata(author, twitter) do
       {:ok, _author} ->
         :ok
 
@@ -60,7 +56,4 @@ defmodule YouCongress.Workers.SetAuthorTwitterFromWikidataWorker do
         {:error, reason}
     end
   end
-
-  defp maybe_put(attrs, _key, nil), do: attrs
-  defp maybe_put(attrs, key, value), do: Map.put(attrs, key, value)
 end

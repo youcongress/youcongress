@@ -969,6 +969,23 @@ defmodule YouCongress.AuthorsTest do
   describe "link_provider_identity/3" do
     import YouCongress.AuthorsFixtures
 
+    test "linking Google or X never queues a refresh for a username without a photo" do
+      author = author_fixture(twitter_username: nil, profile_image_url: nil)
+      author = author |> change(twitter_username: "old_handle") |> Repo.update!()
+
+      Oban.Testing.with_testing_mode(:manual, fn ->
+        assert {:ok, :linked} = Authors.link_provider_identity(author, nil, %{google_id: "gid"})
+
+        assert {:ok, :linked} =
+                 Authors.link_provider_identity(author, nil, %{twitter_id_str: "123"})
+
+        refute_enqueued(worker: SetAuthorXProfileDataWorker, args: %{author_id: author.id})
+      end)
+
+      assert %{google_id: "gid", twitter_id_str: "123", twitter_username: "old_handle"} =
+               Repo.reload!(author)
+    end
+
     test "links an empty identifier field" do
       author = author_fixture(%{twin_origin: false})
 

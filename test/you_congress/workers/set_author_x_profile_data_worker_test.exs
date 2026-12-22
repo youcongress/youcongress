@@ -14,6 +14,74 @@ defmodule YouCongress.Workers.SetAuthorXProfileDataWorkerTest do
   alias YouCongress.X.XAPI
 
   describe "perform/1" do
+    test "refreshes by authenticated ID even if the username has changed" do
+      author = author_fixture(twitter_username: "old_handle", twitter_id_str: "123")
+      user_for_author(author)
+
+      with_mock XAPI,
+        fetch_user_by_id: fn "123" ->
+          {:ok, %{twitter_id_str: "123", twitter_username: "new_handle", description: "New bio"}}
+        end do
+        assert :ok = perform_job(SetAuthorXProfileDataWorker, %{author_id: author.id})
+        assert %{twitter_id_str: "123", description: "New bio"} = Repo.reload!(author)
+      end
+    end
+
+    test "ignores a mismatched ID response without transferring the other identity" do
+      author = author_fixture(twitter_username: "old_handle", twitter_id_str: "123")
+      user_for_author(author)
+      other = author_fixture(twitter_id_str: "456")
+
+      with_mock XAPI,
+        fetch_user_by_id: fn "123" ->
+          {:ok, %{twitter_id_str: "456", description: "Another person's bio"}}
+        end do
+        assert :ok = perform_job(SetAuthorXProfileDataWorker, %{author_id: author.id})
+        assert Repo.reload!(author) == author
+        assert Repo.reload!(other) == other
+      end
+    end
+
+    test "skips a reassigned username if an X ID is linked during the lookup" do
+      author = author_fixture(twitter_username: "reassigned", description: "Original bio")
+      user_for_author(author)
+
+      with_mock XAPI,
+        fetch_user_by_username: fn "reassigned" ->
+          assert {:ok, :linked} =
+                   Authors.link_provider_identity(author, nil, %{twitter_id_str: "123"})
+
+          {:ok,
+           %{twitter_id_str: "456", description: "Unrelated bio", profile_image_url: "other.jpg"}}
+        end do
+        assert :ok = perform_job(SetAuthorXProfileDataWorker, %{author_id: author.id})
+
+        assert %{twitter_id_str: "123", description: "Original bio", profile_image_url: nil} =
+                 Repo.reload!(author)
+      end
+    end
+
+    test "a username alone cannot add an X login to an existing user" do
+      author = author_fixture(twitter_username: "reassigned")
+      user_for_author(author)
+
+      with_mock XAPI,
+        fetch_user_by_username: fn "reassigned" -> {:ok, %{twitter_id_str: "456"}} end do
+        assert :ok = perform_job(SetAuthorXProfileDataWorker, %{author_id: author.id})
+        assert Repo.reload!(author) == author
+      end
+    end
+
+    test "a missing ID lookup leaves the identity intact without falling back to the username" do
+      author = author_fixture(twitter_username: "old_handle", twitter_id_str: "123")
+
+      with_mock XAPI,
+        fetch_user_by_id: fn "123" -> {:error, "User not found"} end do
+        assert :ok = perform_job(SetAuthorXProfileDataWorker, %{author_id: author.id})
+        assert Repo.reload!(author) == author
+      end
+    end
+
     test "sets the author's X profile fields from the X API" do
       author = author_fixture(twitter_username: "some_username")
       image_url = "https://pbs.twimg.com/profile_images/123/abc_400x400.jpg"

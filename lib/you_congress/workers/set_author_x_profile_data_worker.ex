@@ -1,7 +1,6 @@
 defmodule YouCongress.Workers.SetAuthorXProfileDataWorker do
   @moduledoc """
-  Fetches an author's profile from the X API using their X username and updates
-  X-sourced profile fields.
+  Refreshes X profile fields by ID, or by username when no ID is available.
   """
 
   use Oban.Worker, unique: [states: [:scheduled, :available]]
@@ -31,11 +30,6 @@ defmodule YouCongress.Workers.SetAuthorXProfileDataWorker do
         :ok
 
       {:error, :no_profile_image} ->
-        :ok
-
-      # The X account no longer exists: remove the stale username
-      {:error, "User not found"} ->
-        Authors.update_author(author, %{twitter_username: nil})
         :ok
 
       # Retry on transient errors (rate limits, network, missing config)
