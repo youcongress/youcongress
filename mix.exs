@@ -10,7 +10,10 @@ defmodule YouCongress.MixProject do
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
-      test_coverage: [output: System.get_env("YOUCONGRESS_COVERAGE_DIR", "cover")],
+      test_coverage: [
+        output: System.get_env("YOUCONGRESS_COVERAGE_DIR", "cover"),
+        summary: [threshold: 75]
+      ],
       compilers: [:yecc, :leex] ++ Mix.compilers()
     ]
   end

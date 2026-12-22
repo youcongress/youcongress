@@ -5,7 +5,7 @@
 <% end %>
 <div :if={!@new_poll_visible?} class="pt-4 flex flex-wrap gap-3 md:gap-4">
   <div class="w-full md:w-80 flex-shrink-0">
-    <form phx-change="search" phx-submit="search">
+    <form id="explore-search" phx-change="search" phx-submit="search">
       <input
         phx-debounce="300"
         type="search"
