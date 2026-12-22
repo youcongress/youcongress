@@ -15,6 +15,7 @@ defmodule YouCongressWeb.AuthorLive.Show do
   alias YouCongressWeb.Components.SwitchComponent
   alias YouCongress.Halls
   alias YouCongress.Tools.StringUtils
+  alias YouCongressWeb.OpinionFeed
   alias YouCongressWeb.ReturnTo
   alias YouCongressWeb.SEO
 
@@ -236,10 +237,11 @@ defmodule YouCongressWeb.AuthorLive.Show do
   # name are thin pages and get noindex instead.
   defp assign_page_meta(socket, :show, author, name, halls) do
     canonical_url = SEO.author_url(author)
+    rss_url = canonical_url <> "/rss"
 
     socket
     |> assign(:canonical_url, canonical_url)
-    |> assign(:rss_url, canonical_url <> "/rss")
+    |> assign(rss_url: rss_url, rss_added_url: OpinionFeed.added_url(rss_url))
     |> assign(:og_type, "profile")
     |> assign(:page_image, url(~p"/images/social-author.png"))
     |> assign(:page_image_alt, "Sourced quotes and positions from #{name} on YouCongress")

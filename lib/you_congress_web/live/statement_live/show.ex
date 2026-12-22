@@ -21,6 +21,7 @@ defmodule YouCongressWeb.StatementLive.Show do
   alias YouCongressWeb.StatementLive.SynthesisComponent
   alias YouCongressWeb.Components.SwitchComponent
   alias YouCongress.Votes.VoteFrequencies
+  alias YouCongressWeb.OpinionFeed
   alias YouCongressWeb.ReturnTo
   alias YouCongressWeb.SEO
 
@@ -60,6 +61,7 @@ defmodule YouCongressWeb.StatementLive.Show do
   def handle_params(%{"slug" => slug} = params, url, socket) do
     statement = Statements.get_by!(slug: slug)
     statement_page_params = Params.from_params(params)
+    rss_url = url(~p"/p/#{statement.slug}/rss")
 
     socket =
       socket
@@ -67,7 +69,7 @@ defmodule YouCongressWeb.StatementLive.Show do
       |> assign(:return_to, ReturnTo.from_url(url))
       |> assign(:page_title, page_title(socket.assigns.live_action, statement.title))
       |> assign(:canonical_url, url(~p"/p/#{statement.slug}"))
-      |> assign(:rss_url, url(~p"/p/#{statement.slug}/rss"))
+      |> assign(rss_url: rss_url, rss_added_url: OpinionFeed.added_url(rss_url))
       |> assign(:og_type, "article")
       |> assign(:page_image, url(~p"/images/social-statement.png"))
       |> assign(

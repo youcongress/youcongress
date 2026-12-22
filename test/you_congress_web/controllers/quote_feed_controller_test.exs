@@ -118,7 +118,7 @@ defmodule YouCongressWeb.QuoteFeedControllerTest do
     assert conn |> get(~p"/p/unknown-statement/rss") |> response(404) == "Statement not found."
   end
 
-  test "statement pages advertise their quote feeds", %{conn: conn} do
+  test "statement pages advertise both sort modes for their quote feeds", %{conn: conn} do
     statement = statement_fixture()
     feed_url = url(~p"/p/#{statement.slug}/rss")
 
@@ -127,7 +127,11 @@ defmodule YouCongressWeb.QuoteFeedControllerTest do
 
     selector = ~s(head link[rel="alternate"][type="application/rss+xml"])
 
-    assert Floki.attribute(document, selector, "href") == [feed_url]
+    assert Floki.attribute(document, selector, "href") == [
+             feed_url,
+             url(~p"/p/#{statement.slug}/rss?sort=added")
+           ]
+
     assert document |> Floki.find(~s(a[href="#{feed_url}"])) |> Floki.text() =~ "Quotes RSS"
   end
 

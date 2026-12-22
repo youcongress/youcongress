@@ -10,6 +10,24 @@ Records preserve the quotation, author, source, date, and links to relevant prop
 - [Use the public MCP endpoint](https://youcongress.org/mcp) with the [tool documentation](https://youcongress.org/mcp-tools). Scoped API keys enable authenticated contributions.
 - See the [agent workflow guide](agents-workflows/README.md) for ingestion and verification details.
 
+## RSS feeds
+
+Subscribe with an RSS reader using a feed URL below. The corresponding author, hall, and statement pages offer an RSS link and advertise both sort modes to feed readers. The homepage and `/explore` advertise the sitewide statement feed.
+
+| Feed | URL |
+| --- | --- |
+| An author's public quotes and comments by YouCongress username | `/@username/rss` |
+| An author's public quotes and comments by X username | `/x/twitter_username/rss` |
+| An author's public quotes and comments by author ID | `/a/author_id/rss` |
+| Quotes linked to statements in a hall | `/h/hall-name/rss` |
+| Quotes linked to one statement | `/p/statement-slug/rss` |
+| Latest statements across the site | `/statements/rss` |
+
+Feeds return up to 50 entries. The sitewide statement feed uses the time each statement was added. Use either sort mode on an author, hall, or individual statement feed.
+
+- The base URL and `?sort=date` list the newest recorded quote dates first. Each item's `pubDate` is midnight UTC on its recorded date. Undated quotes and comments appear last and omit `pubDate`.
+- `?sort=added` lists the most recently added items first and uses each item's time of addition as its `pubDate`.
+
 ## My Council
 
 At `/council`, choose people lists for particular halls or for All statements. Lists are checked in your saved order, skipping halls that do not match the proposal or claim. The first applicable list with more For than Against, or more Against than For, decides your delegated vote. Abstentions and missing positions do not count; ties move to the next list. Your direct vote always takes priority, and delegation does not follow chains.

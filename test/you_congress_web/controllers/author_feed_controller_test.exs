@@ -65,18 +65,19 @@ defmodule YouCongressWeb.AuthorFeedControllerTest do
     end
   end
 
-  test "profiles advertise their canonical feed even when it is empty", %{conn: conn} do
+  test "profiles advertise both sort modes even when their feed is empty", %{conn: conn} do
     author = author_fixture(%{twitter_username: nil})
     feed_url = url(~p"/a/#{author.id}/rss")
     html = conn |> get(~p"/a/#{author.id}") |> html_response(200)
     document = Floki.parse_document!(html)
 
-    assert Floki.attribute(
-             document,
-             ~s(head link[rel="alternate"][type="application/rss+xml"]),
-             "href"
-           ) == [
-             feed_url
+    selector = ~s(head link[rel="alternate"][type="application/rss+xml"])
+
+    assert Floki.attribute(document, selector, "href") == [feed_url, feed_url <> "?sort=added"]
+
+    assert Floki.attribute(document, selector, "title") == [
+             "RSS by quote date",
+             "RSS by date added"
            ]
 
     assert document |> Floki.find(~s(a[href="#{feed_url}"])) |> Floki.text() == "RSS"

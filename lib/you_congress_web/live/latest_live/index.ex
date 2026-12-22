@@ -58,6 +58,7 @@ defmodule YouCongressWeb.LatestLive.Index do
         "Follow the latest sourced positions from experts, policymakers and public figures on AI governance, safety, jobs and society."
       )
       |> assign(:canonical_url, url(~p"/"))
+      |> assign(:rss_url, url(~p"/statements/rss"))
       |> assign(:page_image, url(~p"/images/social-home.png"))
       |> assign(
         :page_image_alt,

@@ -49,17 +49,23 @@ defmodule YouCongressWeb.StatementFeedControllerTest do
     assert statement_guids(updated_feed) == statement_guids(global)
   end
 
-  test "Explore and hall pages advertise the corresponding statement feed", %{conn: conn} do
+  test "the homepage, Explore, and hall pages advertise their feeds", %{conn: conn} do
     hall_fixture(%{name: "feed-test-hall"})
+    global_feed = url(~p"/statements/rss")
+    hall_feed = url(~p"/h/feed-test-hall/rss")
+    selector = ~s(head link[rel="alternate"][type="application/rss+xml"])
 
-    for {page, feed, label} <- [
-          {~p"/explore", url(~p"/statements/rss"), "Statements RSS"},
-          {~p"/h/feed-test-hall", url(~p"/h/feed-test-hall/rss"), "Quotes RSS"}
+    home = conn |> get(~p"/") |> html_response(200) |> Floki.parse_document!()
+    assert Floki.attribute(home, selector, "href") == [global_feed]
+
+    for {page, feed, other_feeds, label} <- [
+          {~p"/explore", global_feed, [], "Statements RSS"},
+          {~p"/h/feed-test-hall", hall_feed, [url(~p"/h/feed-test-hall/rss?sort=added")],
+           "Quotes RSS"}
         ] do
       document = conn |> get(page) |> html_response(200) |> Floki.parse_document!()
-      selector = ~s(head link[rel="alternate"][type="application/rss+xml"])
 
-      assert Floki.attribute(document, selector, "href") == [feed]
+      assert Floki.attribute(document, selector, "href") == [feed | other_feeds]
       assert document |> Floki.find(~s(a[href="#{feed}"])) |> Floki.text() =~ label
     end
   end
