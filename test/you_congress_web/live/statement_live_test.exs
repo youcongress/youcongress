@@ -1191,6 +1191,25 @@ defmodule YouCongressWeb.StatementLiveTest do
       refute has_element?(show_live, "img[src='/images/filled-heart.svg']")
     end
 
+    test "filters quotes by response and restores all quotes when cleared", %{
+      conn: conn,
+      statement: statement
+    } do
+      supporting = vote_fixture(%{statement_id: statement.id, answer: :for}, true)
+      opposing = vote_fixture(%{statement_id: statement.id, answer: :against}, true)
+      {:ok, view, _html} = live(conn, ~p"/p/#{statement.slug}")
+
+      view |> form("#opinion-answer-filter", answer: "Against") |> render_change()
+      assert_patch(view, ~p"/p/#{statement.slug}?answer=against")
+      assert has_element?(view, "#vote-component-#{opposing.id}")
+      refute has_element?(view, "#vote-component-#{supporting.id}")
+
+      view |> form("#opinion-answer-filter", answer: "") |> render_change()
+      assert_patch(view, ~p"/p/#{statement.slug}")
+      assert has_element?(view, "#vote-component-#{opposing.id}")
+      assert has_element?(view, "#vote-component-#{supporting.id}")
+    end
+
     test "filters opinions correctly", %{conn: conn, statement: statement} do
       # Create test data
       user = user_fixture()

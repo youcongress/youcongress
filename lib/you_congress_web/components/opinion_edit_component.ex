@@ -195,6 +195,7 @@ defmodule YouCongressWeb.OpinionEditComponent do
     <div>
       <.form
         for={@form}
+        id={"opinion-edit-form-#{@opinion.id}"}
         phx-target={@myself}
         phx-submit="save"
         phx-change="validate"

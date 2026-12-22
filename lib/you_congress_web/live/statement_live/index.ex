@@ -20,6 +20,7 @@ defmodule YouCongressWeb.StatementLive.Index do
   alias YouCongress.Statements.StatementQueries
   alias YouCongress.Halls
   alias YouCongressWeb.StatementLive.VoteComponent
+  alias YouCongressWeb.OpinionFeed
   alias YouCongressWeb.ReturnTo
   alias YouCongressWeb.SEO
 
@@ -327,6 +328,7 @@ defmodule YouCongressWeb.StatementLive.Index do
     # Computed here (handle_params) so the stats are part of the dead
     # render that crawlers see.
     hall_stats = Halls.hall_stats(hall_name)
+    rss_url = hall_stats && url(~p"/h/#{hall_name}/rss")
 
     socket
     |> assign(
@@ -334,6 +336,8 @@ defmodule YouCongressWeb.StatementLive.Index do
       skip_page_suffix: true,
       page_description: SEO.hall_description(hall_name, hall_stats),
       canonical_url: url(~p"/h/#{hall_name}"),
+      rss_url: rss_url,
+      rss_added_url: rss_url && OpinionFeed.added_url(rss_url),
       statement: %Statement{}
     )
     |> assign_stats(hall_stats)
@@ -351,6 +355,8 @@ defmodule YouCongressWeb.StatementLive.Index do
       page_description:
         "Search sourced quotes and compare where experts, policymakers and citizens stand on consequential questions.",
       canonical_url: url(~p"/explore"),
+      rss_url: url(~p"/statements/rss"),
+      rss_added_url: nil,
       page_image: url(~p"/images/social-explore.png"),
       page_image_alt:
         "Explore sourced quotes, public figures, policy statements and topics on YouCongress",

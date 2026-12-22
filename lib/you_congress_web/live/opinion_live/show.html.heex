@@ -227,7 +227,11 @@
         <label for="statement-search" class="block text-sm font-medium text-gray-700 mb-2">
           Search for existing polls
         </label>
-        <form phx-change="search-statements" phx-submit="search-statements">
+        <form
+          id="statement-search-form"
+          phx-change="search-statements"
+          phx-submit="search-statements"
+        >
           <input
             id="statement-search"
             name="value"
