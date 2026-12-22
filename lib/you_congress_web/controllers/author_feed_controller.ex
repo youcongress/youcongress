@@ -2,19 +2,16 @@ defmodule YouCongressWeb.AuthorFeedController do
   use YouCongressWeb, :controller
 
   alias YouCongress.Authors
-  alias YouCongress.Opinions
-  alias YouCongressWeb.RSS
+  alias YouCongressWeb.OpinionFeed
   alias YouCongressWeb.SEO
 
-  @feed_limit 50
-
-  def show(conn, _params) do
+  def show(conn, params) do
     case find_author(conn.path_params) do
       nil ->
         conn |> put_status(:not_found) |> text("Author not found.")
 
       author ->
-        RSS.send_feed(conn, channel(author), items(author))
+        OpinionFeed.send_feed(conn, channel(author), params["sort"], author_ids: [author.id])
     end
   end
 
@@ -40,23 +37,5 @@ defmodule YouCongressWeb.AuthorFeedController do
       feed_url: profile_url <> "/rss",
       description: "Latest quotes and comments on YouCongress."
     }
-  end
-
-  defp items(author) do
-    [
-      author_ids: [author.id],
-      twin: false,
-      order_by: [desc: :inserted_at, desc: :id],
-      limit: @feed_limit
-    ]
-    |> Opinions.list_opinions()
-    |> Enum.map(fn opinion ->
-      %{
-        title: SEO.truncate(opinion.content, 100),
-        link: url(~p"/c/#{opinion.id}"),
-        published_at: opinion.inserted_at,
-        description: opinion.content
-      }
-    end)
   end
 end

@@ -2,13 +2,9 @@ defmodule YouCongressWeb.QuoteFeedController do
   use YouCongressWeb, :controller
 
   alias YouCongress.Halls
-  alias YouCongress.Opinions
   alias YouCongress.Statements
   alias YouCongress.Tools.StringUtils
-  alias YouCongressWeb.RSS
-  alias YouCongressWeb.SEO
-
-  @feed_limit 50
+  alias YouCongressWeb.OpinionFeed
 
   def hall(conn, %{"hall" => name} = params) do
     case Halls.get_by_name(name) do
@@ -25,7 +21,10 @@ defmodule YouCongressWeb.QuoteFeedController do
           description: "Sourced quotes on #{title} from YouCongress."
         }
 
-        send_quotes(conn, channel, params["sort"], hall_name: hall.name)
+        OpinionFeed.send_feed(conn, channel, params["sort"],
+          hall_name: hall.name,
+          only_quotes: true
+        )
     end
   end
 
@@ -42,40 +41,10 @@ defmodule YouCongressWeb.QuoteFeedController do
           description: "Sourced quotes linked to this statement on YouCongress."
         }
 
-        send_quotes(conn, channel, params["sort"], statement_ids: [statement.id])
+        OpinionFeed.send_feed(conn, channel, params["sort"],
+          statement_ids: [statement.id],
+          only_quotes: true
+        )
     end
   end
-
-  defp send_quotes(conn, channel, sort, filters) do
-    {channel, order} =
-      case sort do
-        "added" ->
-          {%{channel | feed_url: channel.feed_url <> "?sort=added"},
-           [desc: :inserted_at, desc: :id]}
-
-        _ ->
-          {channel, [desc_nulls_last: :date, desc: :id]}
-      end
-
-    items =
-      filters
-      |> Keyword.merge(only_quotes: true, twin: false, order_by: order, limit: @feed_limit)
-      |> Opinions.list_opinions()
-      |> Enum.map(&item(&1, sort))
-
-    RSS.send_feed(conn, channel, items)
-  end
-
-  defp item(opinion, sort) do
-    %{
-      title: SEO.truncate(opinion.content, 100),
-      link: url(~p"/c/#{opinion.id}"),
-      published_at: published_at(opinion, sort),
-      description: opinion.content
-    }
-  end
-
-  defp published_at(opinion, "added"), do: opinion.inserted_at
-  defp published_at(%{date: nil}, _sort), do: nil
-  defp published_at(%{date: date}, _sort), do: NaiveDateTime.new!(date, ~T[00:00:00])
 end

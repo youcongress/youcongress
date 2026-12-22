@@ -22,6 +22,7 @@ defmodule YouCongressWeb.AuthorFeedControllerTest do
         author_id: author.id,
         content: "A sourced quote",
         source_text: "A book",
+        date: ~D[2025-11-19],
         inserted_at: NaiveDateTime.add(published_at, -1, :day)
       })
 
@@ -41,15 +42,26 @@ defmodule YouCongressWeb.AuthorFeedControllerTest do
       assert {_document, []} = :xmerl_scan.string(:binary.bin_to_list(body))
       assert body =~ "<title>Ada &amp; Co. on YouCongress</title>"
       assert body =~ ~s(href="#{url(~p"/@adawriter/rss")}" rel="self")
-      assert body =~ "<pubDate>Tue, 10 Mar 2026 12:00:00 GMT</pubDate>"
+      assert tags(body, "pubDate") == ["Wed, 19 Nov 2025 00:00:00 GMT"]
 
       assert body =~
                "<description>An &amp;lt;example&amp;gt; &amp;amp; a control character</description>"
 
       refute body =~ "<example>"
 
-      guids = Regex.scan(~r/<guid>([^<]+)<\/guid>/, body, capture: :all_but_first)
-      assert guids == [[url(~p"/c/#{comment.id}")], [url(~p"/c/#{quote.id}")]]
+      quote_url = url(~p"/c/#{quote.id}")
+      comment_url = url(~p"/c/#{comment.id}")
+      assert tags(body, "guid") == [quote_url, comment_url]
+      assert conn |> get(path <> "?sort=date") |> response(200) == body
+
+      added = conn |> get(path <> "?sort=added") |> response(200)
+      assert added =~ ~s(href="#{url(~p"/@adawriter/rss?sort=added")}" rel="self")
+      assert tags(added, "guid") == [comment_url, quote_url]
+
+      assert tags(added, "pubDate") == [
+               "Tue, 10 Mar 2026 12:00:00 GMT",
+               "Mon, 09 Mar 2026 12:00:00 GMT"
+             ]
     end
   end
 
@@ -84,5 +96,11 @@ defmodule YouCongressWeb.AuthorFeedControllerTest do
         ] do
       assert conn |> get(path) |> response(404) == "Author not found."
     end
+  end
+
+  defp tags(body, tag) do
+    ~r/<#{tag}>([^<]+)<\/#{tag}>/
+    |> Regex.scan(body, capture: :all_but_first)
+    |> List.flatten()
   end
 end
