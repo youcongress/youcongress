@@ -334,6 +334,7 @@ defmodule YouCongressWeb.StatementLive.Index do
       skip_page_suffix: true,
       page_description: SEO.hall_description(hall_name, hall_stats),
       canonical_url: url(~p"/h/#{hall_name}"),
+      rss_url: hall_stats && url(~p"/h/#{hall_name}/rss"),
       statement: %Statement{}
     )
     |> assign_stats(hall_stats)
@@ -351,6 +352,7 @@ defmodule YouCongressWeb.StatementLive.Index do
       page_description:
         "Search sourced quotes and compare where experts, policymakers and citizens stand on consequential questions.",
       canonical_url: url(~p"/explore"),
+      rss_url: url(~p"/statements/rss"),
       page_image: url(~p"/images/social-explore.png"),
       page_image_alt:
         "Explore sourced quotes, public figures, policy statements and topics on YouCongress",

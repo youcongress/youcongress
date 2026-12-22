@@ -71,6 +71,9 @@
       </div>
     </div>
   <% end %>
+  <.link :if={assigns[:rss_url]} href={@rss_url} class="self-center text-sm text-indigo-700">
+    {if @hall_name == "all", do: "Statements RSS", else: "Quotes RSS"}
+  </.link>
 </div>
 
 <%= if @search do %>

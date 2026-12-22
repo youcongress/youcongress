@@ -381,6 +381,9 @@ defmodule YouCongress.Statements do
             distinct: true
           )
 
+        {:has_slug, true}, query ->
+          where(query, [v], not is_nil(v.slug) and v.slug != "")
+
         {:title_contains, title}, query ->
           where(query, [v], ilike(v.title, ^"%#{title}%"))
 
@@ -408,7 +411,7 @@ defmodule YouCongress.Statements do
           order_by(query, desc: :opinion_likes_count, desc: :inserted_at)
 
         {:order, :inserted_at_desc}, query ->
-          order_by(query, desc: :inserted_at)
+          order_by(query, desc: :inserted_at, desc: :id)
 
         {:order, :desc}, query ->
           order_by(query, desc: :updated_at)

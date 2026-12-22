@@ -33,6 +33,8 @@ defmodule YouCongressWeb.Router do
     get("/@:username/rss", AuthorFeedController, :show)
     get("/x/:twitter_username/rss", AuthorFeedController, :show)
     get("/a/:id/rss", AuthorFeedController, :show)
+    get("/h/:hall/rss", QuoteFeedController, :hall)
+    get("/statements/rss", StatementFeedController, :index)
     get("/reconsider/:slug/thumbnail", ReconsiderController, :thumbnail)
   end
 
