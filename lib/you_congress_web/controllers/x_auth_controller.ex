@@ -22,20 +22,28 @@ defmodule YouCongressWeb.XAuthController do
     client_id = Application.get_env(:you_congress, :x_client_id)
     callback_url = Application.get_env(:you_congress, :x_callback_url)
 
-    if is_nil(client_id) or is_nil(callback_url) do
-      conn
-      |> put_flash(:error, "X authentication is not configured.")
-      |> redirect(to: ~p"/log_in")
-    else
-      {authorize_url, code_verifier, state} = XAPI.generate_authorize_url(client_id, callback_url)
+    cond do
+      params["link"] && is_nil(conn.assigns[:current_user]) ->
+        conn
+        |> put_flash(:error, "Please log in before linking an X account.")
+        |> redirect(to: ReturnTo.log_in_path(nil, "/settings"))
 
-      conn
-      |> put_session(:x_oauth_code_verifier, code_verifier)
-      |> put_session(:x_oauth_state, state)
-      |> maybe_store_pending_actions(params["pending_actions"])
-      |> maybe_store_return_to(request_return_to(conn, params))
-      |> maybe_store_link_intent(params)
-      |> redirect(external: authorize_url)
+      is_nil(client_id) or is_nil(callback_url) ->
+        conn
+        |> put_flash(:error, "X authentication is not configured.")
+        |> redirect(to: ~p"/log_in")
+
+      true ->
+        {authorize_url, code_verifier, state} =
+          XAPI.generate_authorize_url(client_id, callback_url)
+
+        conn
+        |> put_session(:x_oauth_code_verifier, code_verifier)
+        |> put_session(:x_oauth_state, state)
+        |> maybe_store_pending_actions(params["pending_actions"])
+        |> maybe_store_return_to(request_return_to(conn, params))
+        |> maybe_store_link_intent(params)
+        |> redirect(external: authorize_url)
     end
   end
 
@@ -183,11 +191,9 @@ defmodule YouCongressWeb.XAuthController do
           x_user_data.twitter_username
         )
 
-      case Authors.link_provider_identity(
-             author,
-             existing_author,
-             build_author_attrs(x_user_data)
-           ) do
+      case Authors.link_provider_identity(author, existing_author, %{
+             twitter_id_str: x_user_data.twitter_id_str
+           }) do
         {:ok, :linked} ->
           Track.event("Link X account", user)
 
@@ -203,6 +209,11 @@ defmodule YouCongressWeb.XAuthController do
         {:error, :already_linked_elsewhere} ->
           conn
           |> put_flash(:error, "That X account is already linked to another YouCongress account.")
+          |> redirect_after_link(return_to)
+
+        {:error, :conflicting_identity} ->
+          conn
+          |> put_flash(:error, "Your account is already linked to a different X account.")
           |> redirect_after_link(return_to)
 
         {:error, changeset} ->
@@ -237,7 +248,7 @@ defmodule YouCongressWeb.XAuthController do
 
           user ->
             # Both author and user exist - log them in
-            log_in_existing_user(conn, user, author, x_user_data)
+            log_in_existing_user(conn, user)
         end
     end
   end
@@ -308,11 +319,7 @@ defmodule YouCongressWeb.XAuthController do
     end
   end
 
-  defp log_in_existing_user(conn, user, author, x_user_data) do
-    # Update author with latest X profile data
-    author_update_attrs = build_author_attrs(x_user_data)
-    Authors.update_author(author, author_update_attrs)
-
+  defp log_in_existing_user(conn, user) do
     Track.event("Login via X", user)
 
     conn = process_pending_actions(conn, user)

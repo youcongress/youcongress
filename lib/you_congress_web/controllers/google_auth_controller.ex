@@ -19,19 +19,26 @@ defmodule YouCongressWeb.GoogleAuthController do
     client_id = Application.get_env(:you_congress, :google_client_id)
     callback_url = Application.get_env(:you_congress, :google_callback_url)
 
-    if is_nil(client_id) or is_nil(callback_url) do
-      conn
-      |> put_flash(:error, "Google authentication is not configured.")
-      |> redirect(to: ~p"/log_in")
-    else
-      {authorize_url, state} = GoogleAPI.generate_authorize_url(client_id, callback_url)
+    cond do
+      params["link"] && is_nil(conn.assigns[:current_user]) ->
+        conn
+        |> put_flash(:error, "Please log in before linking a Google account.")
+        |> redirect(to: ReturnTo.log_in_path(nil, "/settings"))
 
-      conn
-      |> put_session(:google_oauth_state, state)
-      |> maybe_store_pending_actions(params["pending_actions"])
-      |> maybe_store_return_to(request_return_to(conn, params))
-      |> maybe_store_link_intent(params)
-      |> redirect(external: authorize_url)
+      is_nil(client_id) or is_nil(callback_url) ->
+        conn
+        |> put_flash(:error, "Google authentication is not configured.")
+        |> redirect(to: ~p"/log_in")
+
+      true ->
+        {authorize_url, state} = GoogleAPI.generate_authorize_url(client_id, callback_url)
+
+        conn
+        |> put_session(:google_oauth_state, state)
+        |> maybe_store_pending_actions(params["pending_actions"])
+        |> maybe_store_return_to(request_return_to(conn, params))
+        |> maybe_store_link_intent(params)
+        |> redirect(external: authorize_url)
     end
   end
 
@@ -189,11 +196,9 @@ defmodule YouCongressWeb.GoogleAuthController do
       author = YouCongress.Repo.preload(user, :author).author
       existing_author = Authors.get_author_by_google_id(google_user_data.google_id)
 
-      case Authors.link_provider_identity(
-             author,
-             existing_author,
-             build_author_attrs(google_user_data)
-           ) do
+      case Authors.link_provider_identity(author, existing_author, %{
+             google_id: google_user_data.google_id
+           }) do
         {:ok, :linked} ->
           Track.event("Link Google account", user)
 
@@ -212,6 +217,11 @@ defmodule YouCongressWeb.GoogleAuthController do
             :error,
             "That Google account is already linked to another YouCongress account."
           )
+          |> redirect_after_link(return_to)
+
+        {:error, :conflicting_identity} ->
+          conn
+          |> put_flash(:error, "Your account is already linked to a different Google account.")
           |> redirect_after_link(return_to)
 
         {:error, changeset} ->
@@ -255,7 +265,7 @@ defmodule YouCongressWeb.GoogleAuthController do
 
           user ->
             # Both author and user exist - log them in
-            log_in_existing_user(conn, user, author, google_user_data)
+            log_in_existing_user(conn, user)
         end
     end
   end
@@ -265,11 +275,10 @@ defmodule YouCongressWeb.GoogleAuthController do
     user = YouCongress.Repo.preload(user, :author)
     author = user.author
 
-    # Update the author with Google ID
-    author_update_attrs = build_author_attrs(google_user_data)
-
-    case Authors.update_author(author, author_update_attrs) do
-      {:ok, _updated_author} ->
+    case Authors.link_provider_identity(author, nil, %{
+           google_id: google_user_data.google_id
+         }) do
+      {:ok, _status} ->
         Track.event("Login via Google (linked account)", user)
 
         # If user's email isn't confirmed but Google's is verified, confirm it
@@ -297,6 +306,19 @@ defmodule YouCongressWeb.GoogleAuthController do
           |> put_sign_up_return_to(return_to)
           |> UserAuth.log_in_user(user)
         end
+
+      {:error, :already_linked_elsewhere} ->
+        conn
+        |> put_flash(
+          :error,
+          "That Google account is already linked to another YouCongress account."
+        )
+        |> redirect(to: ~p"/log_in")
+
+      {:error, :conflicting_identity} ->
+        conn
+        |> put_flash(:error, "Your account is already linked to a different Google account.")
+        |> redirect(to: ~p"/log_in")
 
       {:error, changeset} ->
         Logger.error("Failed to link Google account: #{inspect(changeset.errors)}")
@@ -395,11 +417,7 @@ defmodule YouCongressWeb.GoogleAuthController do
     end
   end
 
-  defp log_in_existing_user(conn, user, author, google_user_data) do
-    # Update author with latest Google profile data
-    author_update_attrs = build_author_attrs(google_user_data)
-    Authors.update_author(author, author_update_attrs)
-
+  defp log_in_existing_user(conn, user) do
     Track.event("Login via Google", user)
 
     conn = process_pending_actions(conn, user)
