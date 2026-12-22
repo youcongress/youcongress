@@ -84,6 +84,10 @@ defmodule YouCongressWeb.ReturnTo do
     path_with_query("/auth/x", pending_actions: pending_actions, return_to: sanitize(return_to))
   end
 
+  def auth_link_path(provider, return_to \\ nil) do
+    path_with_query("/auth/#{provider}", link: "1", return_to: sanitize(return_to))
+  end
+
   defp path_with_query(path, params) do
     params =
       Enum.reject(params, fn {_key, value} ->

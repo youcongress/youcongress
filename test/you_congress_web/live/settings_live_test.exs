@@ -35,6 +35,32 @@ defmodule YouCongressWeb.SettingsLiveTest do
       refute html =~ "reserved as a special perk"
     end
 
+    test "shows link buttons for providers that are not connected", %{
+      conn: conn,
+      current_user: current_user
+    } do
+      conn = log_in_user(conn, current_user)
+      {:ok, _settings_live, html} = live(conn, ~p"/settings")
+
+      assert html =~ "Connected accounts"
+      assert html =~ "Link with Google"
+      assert html =~ "Link with X"
+      assert html =~ "/auth/google?link=1"
+      assert html =~ "/auth/x?link=1"
+    end
+
+    test "hides the link button for connected providers", %{conn: conn} do
+      current_user =
+        user_fixture(%{}, %{google_id: "google_connected", twitter_id_str: "x_connected"})
+
+      conn = log_in_user(conn, current_user)
+      {:ok, _settings_live, html} = live(conn, ~p"/settings")
+
+      refute html =~ "Link with Google"
+      refute html =~ "Link with X"
+      assert html =~ "connected"
+    end
+
     test "users can set a normalized YouCongress username", %{
       conn: conn,
       current_user: current_user

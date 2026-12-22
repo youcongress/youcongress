@@ -311,4 +311,45 @@ defmodule YouCongressWeb.XAuthControllerTest do
       end
     end
   end
+
+  describe "linking from settings" do
+    setup do
+      Application.put_env(:you_congress, :x_client_id, "test_client_id")
+      Application.put_env(:you_congress, :x_callback_url, "https://test.com/auth/x/callback")
+      :ok
+    end
+
+    test "links the X identity to the logged-in user's author", %{conn: conn} do
+      user = user_fixture()
+      author = YouCongress.Repo.preload(user, :author).author
+      refute author.twitter_id_str
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock XAPI,
+        fetch_token: fn _code, _verifier, _url -> {:ok, "access_token", "refresh_token"} end,
+        fetch_user_info: fn _token -> {:ok, @x_user_data} end,
+        # The link updates the author's X username, which enqueues an inline
+        # profile-data fetch in tests; keep it a no-op.
+        fetch_user_by_username: fn _username -> {:error, :no_profile_image} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            x_oauth_state: "valid_state",
+            x_oauth_code_verifier: "valid_verifier",
+            oauth_link: :x,
+            oauth_return_to: "/settings"
+          })
+          |> get(~p"/auth/x/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+        assert Phoenix.Flash.get(conn.assigns.flash, :info) == "X account linked."
+
+        updated_author = YouCongress.Repo.reload(author)
+        assert updated_author.twitter_id_str == @x_user_data.twitter_id_str
+        assert updated_author.twitter_username == @x_user_data.twitter_username
+      end
+    end
+  end
 end

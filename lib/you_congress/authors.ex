@@ -183,6 +183,29 @@ defmodule YouCongress.Authors do
     Repo.get_by(Author, google_id: google_id)
   end
 
+  @doc """
+  Binds an external provider identity to the given author.
+
+  Returns `{:ok, :linked}` when the identity was newly linked,
+  `{:ok, :already_linked}` when this author already carries it,
+  `{:error, :already_linked_elsewhere}` when another author owns it, or
+  `{:error, changeset}` when the update fails.
+  """
+  def link_provider_identity(%Author{id: id}, %Author{id: id}, _attrs) do
+    {:ok, :already_linked}
+  end
+
+  def link_provider_identity(%Author{}, %Author{}, _attrs) do
+    {:error, :already_linked_elsewhere}
+  end
+
+  def link_provider_identity(%Author{} = author, nil, attrs) do
+    case update_author(author, attrs) do
+      {:ok, _author} -> {:ok, :linked}
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+
   defp build_query(opts) do
     base_query = from(a in Author)
 

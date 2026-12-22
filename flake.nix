@@ -50,6 +50,11 @@
               erlang
               git
               nodejs
+              # Nix-built Playwright browser bundles for the e2e suite. The
+              # shell hook points PLAYWRIGHT_BROWSERS_PATH at them, so
+              # `npm run test:e2e` reuses these instead of downloading its
+              # own browsers (which would need `--with-deps` system libs).
+              playwright-driver.browsers
             ]
             ++ lib.optionals stdenv.hostPlatform.isLinux [
               inotify-tools
@@ -61,6 +66,10 @@
             # and build dependencies. --if-missing is a no-op once installed.
             mix local.hex --if-missing --force
             mix local.rebar --if-missing --force
+
+            # Use the nix-built browsers; never fetch or install any.
+            export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}
+            export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
             echo "Elixir ${elixir.version}"
             echo "Erlang OTP ${erlang.version}"

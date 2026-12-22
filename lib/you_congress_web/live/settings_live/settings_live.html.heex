@@ -109,6 +109,45 @@
 </section>
 
 <section class="mt-10 border-t border-zinc-200 pt-8">
+  <h2 class="text-xl font-semibold">Connected accounts</h2>
+  <p class="mt-1 text-sm text-zinc-600">
+    Link an external account to sign in with it. Linking does not change your email.
+  </p>
+  <ul class="mt-4 space-y-3 text-sm">
+    <li class="flex flex-wrap items-center gap-2">
+      <span class="font-semibold text-zinc-800">Google:</span>
+      <%= if @profile_author.google_id do %>
+        <span class="text-green-700">connected</span>
+      <% else %>
+        <span class="text-zinc-500">not connected</span>
+        <.link
+          href={ReturnTo.auth_link_path(:google, "/settings")}
+          class="rounded-md bg-white px-3 py-1.5 font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50"
+        >
+          Link with Google
+        </.link>
+      <% end %>
+    </li>
+    <%= if YouCongress.FeatureFlags.enabled?(:log_in_with_x) do %>
+      <li class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-zinc-800">X:</span>
+        <%= if @profile_author.twitter_id_str do %>
+          <span class="text-green-700">connected</span>
+        <% else %>
+          <span class="text-zinc-500">not connected</span>
+          <.link
+            href={ReturnTo.auth_link_path(:x, "/settings")}
+            class="rounded-md bg-white px-3 py-1.5 font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50"
+          >
+            Link with X
+          </.link>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
+<section class="mt-10 border-t border-zinc-200 pt-8">
   <h2 class="text-xl font-semibold">Email updates</h2>
   <p class="mt-1 text-sm text-zinc-600">
     Receive news and product updates from YouCongress.
