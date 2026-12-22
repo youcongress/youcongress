@@ -80,6 +80,57 @@ defmodule YouCongressWeb.QuoteFeedControllerTest do
     assert conn |> get(~p"/h/unknown-hall/rss") |> response(404) == "Hall not found."
   end
 
+  test "statement feeds only include quotes linked to the requested statement", %{conn: conn} do
+    statement = statement_fixture(%{title: "Privacy & public policy"})
+
+    newest =
+      insert_opinion(statement, %{
+        content: "A newer quote",
+        date: ~D[2025-11-19],
+        inserted_at: ~N[2026-03-09 12:00:00]
+      })
+
+    older =
+      insert_opinion(statement, %{
+        content: "An older quote added later",
+        date: ~D[2024-01-01],
+        inserted_at: ~N[2026-03-10 12:00:00]
+      })
+
+    insert_opinion(statement, %{content: "Unsourced comment", source_text: nil})
+    insert_opinion(statement_fixture(), %{content: "An unrelated quote"})
+
+    path = ~p"/p/#{statement.slug}/rss"
+    body = conn |> get(path) |> response(200)
+    assert body =~ "<title>Privacy &amp; public policy</title>"
+    assert body =~ "<link>#{url(~p"/p/#{statement.slug}")}</link>"
+    assert tags(body, "guid") == quote_links([newest, older])
+    assert conn |> get(~p"/p/#{statement.slug}/rss?sort=date") |> response(200) == body
+
+    added = conn |> get(~p"/p/#{statement.slug}/rss?sort=added") |> response(200)
+    assert tags(added, "guid") == quote_links([older, newest])
+
+    assert tags(added, "pubDate") == [
+             "Tue, 10 Mar 2026 12:00:00 GMT",
+             "Mon, 09 Mar 2026 12:00:00 GMT"
+           ]
+
+    assert conn |> get(~p"/p/unknown-statement/rss") |> response(404) == "Statement not found."
+  end
+
+  test "statement pages advertise their quote feeds", %{conn: conn} do
+    statement = statement_fixture()
+    feed_url = url(~p"/p/#{statement.slug}/rss")
+
+    document =
+      conn |> get(~p"/p/#{statement.slug}") |> html_response(200) |> Floki.parse_document!()
+
+    selector = ~s(head link[rel="alternate"][type="application/rss+xml"])
+
+    assert Floki.attribute(document, selector, "href") == [feed_url]
+    assert document |> Floki.find(~s(a[href="#{feed_url}"])) |> Floki.text() =~ "Quotes RSS"
+  end
+
   defp insert_opinion(statement, attrs) do
     quote = Repo.insert!(struct!(Opinion, Map.put_new(attrs, :source_text, "Source")))
     Repo.insert!(%OpinionStatement{statement_id: statement.id, opinion_id: quote.id})

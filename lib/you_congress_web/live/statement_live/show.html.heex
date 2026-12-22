@@ -82,6 +82,13 @@
           </.link>
         </h1>
         <div class="flex-none flex gap-2">
+          <.link
+            :if={assigns[:rss_url]}
+            href={@rss_url}
+            class="self-center text-sm text-indigo-700"
+          >
+            Quotes RSS
+          </.link>
           <%= if Permissions.can_edit_statement?(@statement, @current_user) do %>
             <.link
               navigate={~p"/p/#{@statement.slug}/show/edit"}

@@ -3,6 +3,7 @@ defmodule YouCongressWeb.QuoteFeedController do
 
   alias YouCongress.Halls
   alias YouCongress.Opinions
+  alias YouCongress.Statements
   alias YouCongress.Tools.StringUtils
   alias YouCongressWeb.RSS
   alias YouCongressWeb.SEO
@@ -25,6 +26,23 @@ defmodule YouCongressWeb.QuoteFeedController do
         }
 
         send_quotes(conn, channel, params["sort"], hall_name: hall.name)
+    end
+  end
+
+  def statement(conn, %{"slug" => slug} = params) do
+    case Statements.get_by(slug: slug) do
+      nil ->
+        conn |> put_status(:not_found) |> text("Statement not found.")
+
+      statement ->
+        channel = %{
+          title: statement.title,
+          link: url(~p"/p/#{statement.slug}"),
+          feed_url: url(~p"/p/#{statement.slug}/rss"),
+          description: "Sourced quotes linked to this statement on YouCongress."
+        }
+
+        send_quotes(conn, channel, params["sort"], statement_ids: [statement.id])
     end
   end
 

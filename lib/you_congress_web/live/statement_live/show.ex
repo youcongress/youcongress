@@ -67,6 +67,7 @@ defmodule YouCongressWeb.StatementLive.Show do
       |> assign(:return_to, ReturnTo.from_url(url))
       |> assign(:page_title, page_title(socket.assigns.live_action, statement.title))
       |> assign(:canonical_url, url(~p"/p/#{statement.slug}"))
+      |> assign(:rss_url, url(~p"/p/#{statement.slug}/rss"))
       |> assign(:og_type, "article")
       |> assign(:page_image, url(~p"/images/social-statement.png"))
       |> assign(
