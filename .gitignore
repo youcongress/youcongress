@@ -50,3 +50,5 @@ npm-debug.log
 # Local test run output
 /test_output.log
 /test_output.txt
+
+.direnv
