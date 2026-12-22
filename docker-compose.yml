@@ -1,0 +1,23 @@
+# Development database for YouCongress.
+#
+# Matches config/dev.exs (and CI's .github/workflows/e2e.yml) so no local
+# configuration is needed: localhost:5432 with the postgres/postgres role.
+# The pgvector image provides the `vector` extension the migrations require.
+#
+# Usage:
+#   docker compose up -d      # start
+#   docker compose down       # stop (data kept in the named volume)
+#   docker compose down -v    # stop and delete the data volume
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

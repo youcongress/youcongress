@@ -70,6 +70,29 @@ defmodule YouCongressWeb.GoogleAuthControllerTest do
       assert get_session(conn, :oauth_return_to) == "/p/test-statement?tab=quotes"
     end
 
+    test "asks anonymous visitors to log in before starting a link", %{conn: conn} do
+      Application.put_env(:you_congress, :google_client_id, "test_client_id")
+
+      Application.put_env(
+        :you_congress,
+        :google_callback_url,
+        "https://test.com/auth/google/callback"
+      )
+
+      conn =
+        conn
+        |> get(~p"/auth/google", %{"link" => "1"})
+        |> fetch_flash()
+
+      assert redirected_to(conn) =~ "/log_in?return_to="
+      assert redirected_to(conn) =~ "return_to=%2Fsettings"
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+               "Please log in before linking a Google account."
+
+      refute get_session(conn, :google_oauth_state)
+    end
+
     test "redirects to login with error when not configured", %{conn: conn} do
       Application.put_env(:you_congress, :google_client_id, nil)
       Application.put_env(:you_congress, :google_callback_url, nil)
@@ -277,6 +300,8 @@ defmodule YouCongressWeb.GoogleAuthControllerTest do
       # Create an existing user with author
       author_attrs = %{
         name: "Existing User",
+        profile_image_url: "https://example.com/chosen.png",
+        location: "Helsinki",
         google_id: @google_user_data.google_id,
         twin_origin: false
       }
@@ -300,6 +325,10 @@ defmodule YouCongressWeb.GoogleAuthControllerTest do
           YouCongress.Accounts.get_user_by_session_token(get_session(conn, :user_token))
 
         assert logged_in_user.id == user.id
+
+        reloaded_author = Authors.get_author!(user.author_id)
+        assert reloaded_author.name == "Existing User"
+        assert reloaded_author.profile_image_url == "https://example.com/chosen.png"
       end
     end
 
@@ -408,6 +437,153 @@ defmodule YouCongressWeb.GoogleAuthControllerTest do
         # Verify Google ID was linked to the existing author
         updated_author = YouCongress.Authors.get_author!(x_user_author.id)
         assert updated_author.google_id == @google_user_data.google_id
+        assert updated_author.name == "X User"
+      end
+    end
+
+    test "does not let the email fallback replace a linked Google identity", %{conn: conn} do
+      other_id = "987654321"
+
+      user =
+        user_fixture(%{email: @google_user_data.email}, %{
+          google_id: other_id,
+          twin_origin: false
+        })
+
+      author = YouCongress.Repo.preload(user, :author).author
+
+      with_mock GoogleAPI,
+        fetch_token: fn _code, _url -> {:ok, "access_token"} end,
+        fetch_user_info: fn _token -> {:ok, @google_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{google_oauth_state: "valid_state"})
+          |> get(~p"/auth/google/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/log_in"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 "Your account is already linked to a different Google account."
+
+        refute get_session(conn, :user_token)
+        assert YouCongress.Repo.reload(author).google_id == other_id
+      end
+    end
+  end
+
+  describe "linking from settings" do
+    setup do
+      Application.put_env(:you_congress, :google_client_id, "test_client_id")
+
+      Application.put_env(
+        :you_congress,
+        :google_callback_url,
+        "https://test.com/auth/google/callback"
+      )
+
+      :ok
+    end
+
+    test "links the Google identity to the logged-in user's author", %{conn: conn} do
+      user =
+        user_fixture(%{}, %{
+          name: "Pseudonym Person",
+          profile_image_url: "https://example.com/pseudo.png",
+          bio: "A bio",
+          location: "Reykjavik",
+          twin_origin: false
+        })
+
+      author = YouCongress.Repo.preload(user, :author).author
+      refute author.google_id
+      original_email = user.email
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock GoogleAPI,
+        fetch_token: fn _code, _url -> {:ok, "access_token"} end,
+        fetch_user_info: fn _token -> {:ok, @google_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            google_oauth_state: "valid_state",
+            oauth_link: :google,
+            oauth_return_to: "/settings"
+          })
+          |> get(~p"/auth/google/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Google account linked."
+
+        updated_author = YouCongress.Repo.reload(author)
+        assert updated_author.google_id == @google_user_data.google_id
+        assert updated_author.name == "Pseudonym Person"
+        assert updated_author.profile_image_url == "https://example.com/pseudo.png"
+        assert updated_author.bio == "A bio"
+        assert updated_author.location == "Reykjavik"
+
+        # The user's email must stay unchanged.
+        assert YouCongress.Repo.reload(user).email == original_email
+      end
+    end
+
+    test "refuses to link a Google account owned by another author", %{conn: conn} do
+      other_author = author_fixture(%{google_id: @google_user_data.google_id})
+      user = user_fixture()
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock GoogleAPI,
+        fetch_token: fn _code, _url -> {:ok, "access_token"} end,
+        fetch_user_info: fn _token -> {:ok, @google_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            google_oauth_state: "valid_state",
+            oauth_link: :google
+          })
+          |> get(~p"/auth/google/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 "That Google account is already linked to another YouCongress account."
+
+        refute YouCongress.Repo.reload(YouCongress.Repo.preload(user, :author).author).google_id
+        assert YouCongress.Repo.reload(other_author).google_id == @google_user_data.google_id
+      end
+    end
+
+    test "refuses to replace a different linked Google identity", %{conn: conn} do
+      other_id = "987654321"
+      user = user_fixture(%{}, %{google_id: other_id, twin_origin: false})
+      author = YouCongress.Repo.preload(user, :author).author
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock GoogleAPI,
+        fetch_token: fn _code, _url -> {:ok, "access_token"} end,
+        fetch_user_info: fn _token -> {:ok, @google_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            google_oauth_state: "valid_state",
+            oauth_link: :google,
+            oauth_return_to: "/settings"
+          })
+          |> get(~p"/auth/google/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 "Your account is already linked to a different Google account."
+
+        assert YouCongress.Repo.reload(author).google_id == other_id
       end
     end
   end

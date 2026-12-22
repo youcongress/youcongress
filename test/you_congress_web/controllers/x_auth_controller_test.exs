@@ -54,6 +54,24 @@ defmodule YouCongressWeb.XAuthControllerTest do
       assert get_session(conn, :oauth_return_to) == "/p/test-statement"
     end
 
+    test "asks anonymous visitors to log in before starting a link", %{conn: conn} do
+      Application.put_env(:you_congress, :x_client_id, "test_client_id")
+      Application.put_env(:you_congress, :x_callback_url, "https://test.com/auth/x/callback")
+
+      conn =
+        conn
+        |> get(~p"/auth/x", %{"link" => "1"})
+        |> fetch_flash()
+
+      assert redirected_to(conn) =~ "/log_in?return_to="
+      assert redirected_to(conn) =~ "return_to=%2Fsettings"
+
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+               "Please log in before linking an X account."
+
+      refute get_session(conn, :x_oauth_state)
+    end
+
     test "redirects to login with error when not configured", %{conn: conn} do
       Application.put_env(:you_congress, :x_client_id, nil)
       Application.put_env(:you_congress, :x_callback_url, nil)
@@ -308,6 +326,75 @@ defmodule YouCongressWeb.XAuthControllerTest do
         # OAuth session data should be cleared
         refute get_session(conn, :x_oauth_code_verifier)
         refute get_session(conn, :x_oauth_state)
+      end
+    end
+  end
+
+  describe "linking from settings" do
+    setup do
+      Application.put_env(:you_congress, :x_client_id, "test_client_id")
+      Application.put_env(:you_congress, :x_callback_url, "https://test.com/auth/x/callback")
+      :ok
+    end
+
+    test "links the X identity to the logged-in user's author", %{conn: conn} do
+      user = user_fixture(%{}, %{name: "Pseudonym Person", twin_origin: false})
+      author = YouCongress.Repo.preload(user, :author).author
+      refute author.twitter_id_str
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock XAPI,
+        fetch_token: fn _code, _verifier, _url -> {:ok, "access_token", "refresh_token"} end,
+        fetch_user_info: fn _token -> {:ok, @x_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            x_oauth_state: "valid_state",
+            x_oauth_code_verifier: "valid_verifier",
+            oauth_link: :x,
+            oauth_return_to: "/settings"
+          })
+          |> get(~p"/auth/x/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+        assert Phoenix.Flash.get(conn.assigns.flash, :info) == "X account linked."
+
+        updated_author = YouCongress.Repo.reload(author)
+        assert updated_author.twitter_id_str == @x_user_data.twitter_id_str
+        refute updated_author.twitter_username
+        assert updated_author.name == "Pseudonym Person"
+      end
+    end
+
+    test "refuses to replace a different linked X identity", %{conn: conn} do
+      other_id = "987654321"
+      user = user_fixture(%{}, %{twitter_id_str: other_id, twin_origin: false})
+      author = YouCongress.Repo.preload(user, :author).author
+      token = YouCongress.Accounts.generate_user_session_token(user)
+
+      with_mock XAPI,
+        fetch_token: fn _code, _verifier, _url -> {:ok, "access_token", "refresh_token"} end,
+        fetch_user_info: fn _token -> {:ok, @x_user_data} end do
+        conn =
+          conn
+          |> init_test_session(%{
+            user_token: token,
+            x_oauth_state: "valid_state",
+            x_oauth_code_verifier: "valid_verifier",
+            oauth_link: :x,
+            oauth_return_to: "/settings"
+          })
+          |> get(~p"/auth/x/callback", %{"code" => "auth_code", "state" => "valid_state"})
+          |> fetch_flash()
+
+        assert redirected_to(conn) == ~p"/settings"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 "Your account is already linked to a different X account."
+
+        assert YouCongress.Repo.reload(author).twitter_id_str == other_id
       end
     end
   end

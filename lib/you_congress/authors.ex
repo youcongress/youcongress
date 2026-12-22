@@ -183,6 +183,71 @@ defmodule YouCongress.Authors do
     Repo.get_by(Author, google_id: google_id)
   end
 
+  @doc """
+  Binds an external provider identity (`:google_id` or `:twitter_id_str`) to
+  an author. Only the identifier is written; public profile fields such as
+  name, photo, bio and location are never touched here.
+
+  Returns `{:ok, :linked}` when the identity was newly linked,
+  `{:ok, :already_linked}` when this author already carries it,
+  `{:error, :conflicting_identity}` when this author already carries a
+  different identity for that provider — the existing connection is left
+  intact and replacing it requires an explicit user decision —
+  `{:error, :already_linked_elsewhere}` when another author owns it, or
+  `{:error, changeset}` when the update fails.
+  """
+  def link_provider_identity(%Author{} = author, %Author{} = existing, _attrs) do
+    if existing.id == author.id do
+      {:ok, :already_linked}
+    else
+      {:error, :already_linked_elsewhere}
+    end
+  end
+
+  def link_provider_identity(%Author{} = author, nil, %{google_id: google_id})
+      when is_binary(google_id) and google_id != "" do
+    link_identifier(author, :google_id, google_id)
+  end
+
+  def link_provider_identity(%Author{} = author, nil, %{twitter_id_str: twitter_id_str})
+      when is_binary(twitter_id_str) and twitter_id_str != "" do
+    link_identifier(author, :twitter_id_str, twitter_id_str)
+  end
+
+  defp link_identifier(author, field, value) do
+    case Repo.transaction(fn -> lock_and_link(author, field, value) end) do
+      {:ok, result} -> result
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp lock_and_link(author, field, value) do
+    locked =
+      Author
+      |> where([a], a.id == ^author.id)
+      |> lock("FOR UPDATE")
+      |> Repo.one() || author
+
+    current = Map.get(locked, field)
+
+    cond do
+      current == value -> {:ok, :already_linked}
+      not blank_identifier?(current) -> {:error, :conflicting_identity}
+      true -> apply_link(locked, field, value)
+    end
+  end
+
+  defp apply_link(author, field, value) do
+    case update_author(author, %{field => value}) do
+      {:ok, _author} -> {:ok, :linked}
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+
+  defp blank_identifier?(nil), do: true
+  defp blank_identifier?(""), do: true
+  defp blank_identifier?(_), do: false
+
   defp build_query(opts) do
     base_query = from(a in Author)
 

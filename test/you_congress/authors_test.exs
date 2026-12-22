@@ -965,4 +965,33 @@ defmodule YouCongress.AuthorsTest do
       |> Enum.uniq()
     end
   end
+
+  describe "link_provider_identity/3" do
+    import YouCongress.AuthorsFixtures
+
+    test "links an empty identifier field" do
+      author = author_fixture(%{twin_origin: false})
+
+      assert Authors.link_provider_identity(author, nil, %{google_id: "gid_new"}) ==
+               {:ok, :linked}
+
+      assert Repo.reload(author).google_id == "gid_new"
+    end
+
+    test "is a no-op when the author already carries the identity" do
+      author = author_fixture(%{google_id: "gid_1", twin_origin: false})
+
+      assert Authors.link_provider_identity(author, author, %{}) == {:ok, :already_linked}
+      assert Repo.reload(author).google_id == "gid_1"
+    end
+
+    test "leaves an existing connection intact on a conflicting identity" do
+      author = author_fixture(%{twitter_id_str: "old_id", twin_origin: false})
+
+      assert Authors.link_provider_identity(author, nil, %{twitter_id_str: "new_id"}) ==
+               {:error, :conflicting_identity}
+
+      assert Repo.reload(author).twitter_id_str == "old_id"
+    end
+  end
 end
