@@ -1,22 +1,23 @@
 <div class="mx-auto max-w-md px-4 py-12">
-  <h1 class="text-2xl font-semibold">Before you participate</h1>
+  <h1 class="text-2xl font-semibold">{gettext("Before you participate")}</h1>
   <.form for={%{}} action={~p"/account/age"} id="adult-confirmation" class="mt-6 space-y-4">
     <label class="flex items-center gap-3">
       <input type="checkbox" name="adult" value="true" required class="rounded border-zinc-300" />
-      <span>I am 18 or over.</span>
+      <span>{gettext("I am 18 or over.")}</span>
     </label>
     <fieldset :if={@offer_voting} class="space-y-3">
-      <legend class="text-sm font-semibold">Enable voting (optional)</legend>
+      <legend class="text-sm font-semibold">{gettext("Enable voting (optional)")}</legend>
       <YouCongressWeb.Components.VotingConsent.choice />
     </fieldset>
     <p :if={@error} role="alert" class="mt-2 text-sm text-red-600">{@error}</p>
-    <.button class="mt-5">Continue</.button>
+    <.button class="mt-5">{gettext("Continue")}</.button>
   </.form>
   <p :if={!@offer_voting} class="mt-4 text-sm text-zinc-600">
-    <.link href={~p"/privacy-policy"} class="underline">Privacy policy</.link>
+    <.link href={~p"/privacy-policy"} class="underline">{gettext("Privacy policy")}</.link>
   </p>
   <p class="mt-4 text-sm">
-    <.link href={~p"/log_out"} method="delete" class="underline">Sign out and browse</.link>
-    · <.link href={~p"/settings/account-data.json"} class="underline">Download my data</.link>
+    <.link href={~p"/log_out"} method="delete" class="underline">{gettext("Sign out and browse")}</.link>
+    ·
+    <.link href={~p"/settings/account-data.json"} class="underline">{gettext("Download my data")}</.link>
   </p>
 </div>

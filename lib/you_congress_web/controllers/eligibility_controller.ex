@@ -59,10 +59,12 @@ defmodule YouCongressWeb.EligibilityController do
   defp render_form(conn, error) do
     user = conn.assigns.current_user
 
+    ReturnTo.set_voting_locale(destination(get_session(conn, :age_return_to)))
+
     render(conn, :show,
       offer_voting: Accounts.sign_up_complete?(user) && !VotingConsent.accepted?(user),
-      error: error,
-      page_title: "Before you participate"
+      error: error && Gettext.gettext(YouCongressWeb.Gettext, error),
+      page_title: gettext("Before you participate")
     )
   end
 

@@ -17,7 +17,7 @@ defmodule YouCongressWeb.Components.VotingConsent do
     ~H"""
     <div id="enable-voting-prompt" class="space-y-4">
       <h1 id="voting-consent-modal-title" class="text-xl font-semibold text-gray-900">
-        Enable voting
+        {gettext("Enable voting")}
       </h1>
       <%= if @current_user do %>
         <.form for={%{}} action={~p"/account/voting"} id="voting-consent-form" class="space-y-4">
@@ -25,8 +25,8 @@ defmodule YouCongressWeb.Components.VotingConsent do
           <.choice required />
           <p :if={@error} role="alert" class="text-sm text-red-600">{@error}</p>
           <div class="flex items-center gap-4">
-            <.button>Enable voting</.button>
-            <.link href={@decline_to} class="text-sm text-gray-600 underline">Not now</.link>
+            <.button>{gettext("Enable voting")}</.button>
+            <.link href={@decline_to} class="text-sm text-gray-600 underline">{gettext("Not now")}</.link>
           </div>
         </.form>
       <% else %>
@@ -38,7 +38,7 @@ defmodule YouCongressWeb.Components.VotingConsent do
           href={ReturnTo.sign_up_path(~p"/account/voting?#{%{return_to: @return_to}}")}
           class="inline-block text-sm text-indigo-700 underline"
         >Create an account</.link>
-        <.link href={@decline_to} class="ml-4 text-sm text-gray-600 underline">Not now</.link>
+        <.link href={@decline_to} class="ml-4 text-sm text-gray-600 underline">{gettext("Not now")}</.link>
       <% end %>
     </div>
     """
@@ -58,12 +58,12 @@ defmodule YouCongressWeb.Components.VotingConsent do
         required={@required}
         class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600"
       />
-      <span>{VotingConsent.statement()}</span>
+      <span>{Gettext.gettext(YouCongressWeb.Gettext, VotingConsent.statement())}</span>
     </label>
     <p id="voting-consent-modal-description" class="text-sm text-gray-600">
-      Hector Perez Arenas runs YouCongress.
+      {gettext("Hector Perez Arenas runs YouCongress.")}
       <.link href={~p"/privacy-policy"} target="_blank" rel="noopener noreferrer" class="underline">
-        Privacy policy
+        {gettext("Privacy policy")}
       </.link>
     </p>
     """

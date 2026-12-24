@@ -6,14 +6,22 @@ defmodule YouCongressWeb.VotingConsentController do
   plug :hide_optional_account_prompts
 
   def show(conn, params) do
+    ReturnTo.set_voting_locale(return_to(params))
+
     if VotingConsent.accepted?(conn.assigns.current_user) do
       redirect(conn, to: return_to(params))
     else
-      render(conn, :show, return_to: return_to(params), error: nil, page_title: "Enable voting")
+      render(conn, :show,
+        return_to: return_to(params),
+        error: nil,
+        page_title: gettext("Enable voting")
+      )
     end
   end
 
   def accept(conn, params) do
+    ReturnTo.set_voting_locale(return_to(params))
+
     case VotingConsent.accept(
            conn.assigns.current_user,
            params["consent"] == "true",
@@ -23,22 +31,27 @@ defmodule YouCongressWeb.VotingConsentController do
         conn
         |> put_flash(
           :info,
-          "Voting enabled for private votes, Reconsider responses and My Council delegations."
+          gettext(
+            "Voting enabled for private votes, Reconsider responses and My Council delegations."
+          )
         )
         |> redirect(to: return_to(params))
 
       {:error, reason} ->
         message =
           if reason == :account_incomplete,
-            do: "Confirm your email and that you are 18 or over before enabling voting.",
-            else: "Please check the consent box to enable voting. You can also choose Not now."
+            do: gettext("Confirm your email and that you are 18 or over before enabling voting."),
+            else:
+              gettext(
+                "Please check the consent box to enable voting. You can also choose Not now."
+              )
 
         conn
         |> put_status(:unprocessable_entity)
         |> render(:show,
           return_to: return_to(params),
           error: message,
-          page_title: "Enable voting"
+          page_title: gettext("Enable voting")
         )
     end
   end

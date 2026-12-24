@@ -42,9 +42,9 @@ defmodule YouCongressWeb.GroupLive.MembershipComponent do
       </.link>
       <p :if={@error} role="alert" class="text-red-700">{@error}</p>
       <%= if @current_user do %>
-        <p :if={@member}>You are a member of this group.</p>
+        <p :if={@member}>{gettext("You are a member of this group.")}</p>
         <.button phx-click={if @member, do: "leave", else: "join"} phx-target={@myself}>
-          {if @member, do: "Leave group", else: "Join group"}
+          {if @member, do: gettext("Leave group"), else: gettext("Join group")}
         </.button>
       <% else %>
         <p>

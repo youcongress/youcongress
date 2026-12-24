@@ -26,8 +26,13 @@ defmodule YouCongress.Accounts.UserNotifier do
   end
 
   def deliver_sign_in_code(email, code) do
-    title = "Your YouCongress sign-in code"
-    note = "Enter this code in the original tab within 10 minutes. Never share it with anyone."
+    title = Gettext.gettext(YouCongressWeb.Gettext, "Your YouCongress sign-in code")
+
+    note =
+      Gettext.gettext(
+        YouCongressWeb.Gettext,
+        "Enter this code in the original tab within 10 minutes. Never share it with anyone."
+      )
 
     deliver(
       email,

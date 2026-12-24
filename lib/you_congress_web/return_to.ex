@@ -49,6 +49,12 @@ defmodule YouCongressWeb.ReturnTo do
 
   def from_same_origin_url(_, _), do: nil
 
+  def set_voting_locale(return_to) do
+    query = URI.parse(sanitize(return_to) || "/").query || ""
+    locale = if URI.decode_query(query)["lang"] == "es", do: "es", else: "en"
+    Gettext.put_locale(YouCongressWeb.Gettext, locale)
+  end
+
   def after_voting(return_to) do
     case sanitize(return_to) do
       "/account/voting" <> _ -> "/"

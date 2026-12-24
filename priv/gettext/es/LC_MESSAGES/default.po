@@ -1,0 +1,340 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Save your votes"
+msgstr "Guarda tus votos"
+
+msgid "Your votes are ready!"
+msgstr "¡Tus votos están listos!"
+
+msgid "Sign in and enable voting to count your votes and compare them with the group."
+msgstr "Inicia sesión y activa la votación para que tus votos cuenten y puedas compararlos con los del grupo."
+
+msgid "Votes are private unless you add a comment. A comment makes that vote public under your name."
+msgstr "Tus votos son privados. Si añades un comentario, tanto el comentario como ese voto se publicarán con tu nombre."
+
+msgid "We save your answers, which may reveal political opinions."
+msgstr "Guardamos tus respuestas, que pueden revelar opiniones políticas."
+
+msgid "Privacy policy"
+msgstr "Política de privacidad"
+
+msgid "Continue to save my response"
+msgstr "Continuar para guardar mi respuesta"
+
+msgid "Your draft answers stay in this browser tab until you consent to saving them."
+msgstr "Tus respuestas se quedan en esta pestaña hasta que aceptes guardarlas."
+
+msgid "Removing your response…"
+msgstr "Eliminando tu respuesta…"
+
+msgid "Save my response"
+msgstr "Guardar mi respuesta"
+
+msgid "Responses are shown in aggregate. If you have a public opinion on any of these statements, it may appear under your name in these results. You can remove your response at any time."
+msgstr "Las respuestas se muestran de forma agregada. Si ya tienes una opinión pública sobre alguna de estas afirmaciones, puede aparecer con tu nombre en los resultados. Puedes eliminar tu respuesta en cualquier momento."
+
+msgid "Not submitted yet"
+msgstr "Sin enviar"
+
+msgid "Save my votes →"
+msgstr "Guardar mis votos →"
+
+msgid "Did this change your mind?"
+msgstr "¿Has cambiado de opinión?"
+
+msgid "For each statement, tell us what you thought before and what you think now."
+msgstr "Para cada afirmación, indica qué pensabas antes y qué piensas ahora."
+
+msgid "Now"
+msgstr "Ahora"
+
+msgid "Explain why"
+msgstr "Explica por qué"
+
+msgid "Public comment (optional)"
+msgstr "Comentario público (opcional)"
+
+msgid "Saving with a comment publishes it and your after-vote under your name. Leave it blank to keep your Reconsider vote private."
+msgstr "Si añades un comentario, se publicará con tu nombre y tu voto actual. Déjalo en blanco para mantener tu voto en privado."
+
+msgid "Your votes have been counted."
+msgstr "Tus votos ya cuentan."
+
+msgid "Community result"
+msgstr "Resultado del grupo"
+
+msgid "This is a self-reported result from a self-selected audience, not a representative poll."
+msgstr "Los resultados reflejan lo que declaran quienes decidieron participar. La encuesta no es representativa."
+
+msgid "Community responses"
+msgstr "Respuestas del grupo"
+
+msgid "Your response"
+msgstr "Tu respuesta"
+
+msgid "Remove my response"
+msgstr "Eliminar mi respuesta"
+
+msgid "Play video"
+msgstr "Reproducir vídeo"
+
+msgid "Playing shares your IP address and browser data with YouTube."
+msgstr "Al reproducir el vídeo, compartes tu dirección IP y datos del navegador con YouTube."
+
+msgid "Privacy details"
+msgstr "Más sobre la privacidad"
+
+msgid "Unload video"
+msgstr "Cerrar vídeo"
+
+msgid "or use email"
+msgstr "o usa tu correo electrónico"
+
+msgid "Verify and continue"
+msgstr "Verificar y continuar"
+
+msgid "Change email or request another code"
+msgstr "Cambiar de correo o pedir otro código"
+
+msgid "Email me a code"
+msgstr "Enviarme un código"
+
+msgid "If you’re new, verifying creates a YouCongress account."
+msgstr "Si es tu primera vez, al verificar tu correo se creará una cuenta de YouCongress."
+
+msgid "Recent public opinions from participants"
+msgstr "Últimas opiniones públicas de los participantes"
+
+msgid "No public opinions from participants yet."
+msgstr "Todavía no hay opiniones públicas de los participantes."
+
+msgid "Before you participate"
+msgstr "Antes de participar"
+
+msgid "I am 18 or over."
+msgstr "Tengo 18 años o más."
+
+msgid "Enable voting (optional)"
+msgstr "Activar la votación (opcional)"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Sign out and browse"
+msgstr "Cerrar sesión y seguir navegando"
+
+msgid "Download my data"
+msgstr "Descargar mis datos"
+
+msgid "Enable voting"
+msgstr "Activar la votación"
+
+msgid "Not now"
+msgstr "Ahora no"
+
+msgid "Hector Perez Arenas runs YouCongress."
+msgstr "Hector Perez Arenas gestiona YouCongress."
+
+msgid "You are a member of this group."
+msgstr "Formas parte de este grupo."
+
+msgid "For"
+msgstr "A favor"
+
+msgid "Against"
+msgstr "En contra"
+
+msgid "Abstain"
+msgstr "Abstención"
+
+msgid "Changed"
+msgstr "Ha cambiado"
+
+msgid "Unchanged"
+msgstr "Sin cambios"
+
+msgid "article"
+msgstr "artículo"
+
+msgid "video"
+msgstr "vídeo"
+
+msgid "opinion"
+msgstr "opinión"
+
+msgid "opinions"
+msgstr "opiniones"
+
+msgid "response"
+msgstr "respuesta"
+
+msgid "responses"
+msgstr "respuestas"
+
+msgid "Join group"
+msgstr "Unirme al grupo"
+
+msgid "Leave group"
+msgstr "Salir del grupo"
+
+msgid "Continue with Google"
+msgstr "Continuar con Google"
+
+msgid "Continue with X"
+msgstr "Continuar con X"
+
+msgid "Your response has been saved."
+msgstr "Tu respuesta se ha guardado."
+
+msgid "Your response has been removed."
+msgstr "Se ha eliminado tu respuesta."
+
+msgid "We could not remove your response. Please try again."
+msgstr "No se ha podido eliminar tu respuesta. Inténtalo de nuevo."
+
+msgid "We could not save your response. Please try again."
+msgstr "No se ha podido guardar tu respuesta. Inténtalo de nuevo."
+
+msgid "Choose a before and now answer for every statement."
+msgstr "Elige una respuesta para antes y otra para ahora en cada afirmación."
+
+msgid "Too many submissions. Please wait before trying again."
+msgstr "Demasiados envíos. Espera antes de volver a intentarlo."
+
+msgid "Could not send a code. Check your email address or try again later."
+msgstr "No se ha podido enviar el código. Revisa tu dirección de correo o inténtalo más tarde."
+
+msgid "Code expired. Request a new one."
+msgstr "El código ha caducado. Pide otro."
+
+msgid "Too many attempts. Request a new code."
+msgstr "Demasiados intentos. Pide otro código."
+
+msgid "Incorrect code. Try again."
+msgstr "Código incorrecto. Inténtalo de nuevo."
+
+msgid "Could not sign in. Please try again."
+msgstr "No se ha podido iniciar sesión. Inténtalo de nuevo."
+
+msgid "Your YouCongress sign-in code"
+msgstr "Tu código de acceso a YouCongress"
+
+msgid "Enter this code in the original tab within 10 minutes. Never share it with anyone."
+msgstr "Introduce este código en la pestaña original en los próximos 10 minutos. No lo compartas con nadie."
+
+msgid "Enter your email"
+msgstr "Introduce tu correo electrónico"
+
+msgid "Email"
+msgstr "Correo electrónico"
+
+msgid "Sending…"
+msgstr "Enviando…"
+
+msgid "Remove your response and any linked delegations? Any opinions you posted with this response will also be deleted."
+msgstr "¿Quieres eliminar tu respuesta y las delegaciones vinculadas? También se eliminarán las opiniones que hayas publicado con esta respuesta."
+
+msgid "Created on YouCongress by"
+msgstr "Creado en YouCongress por"
+
+msgid "Open the original %{content} ↗"
+msgstr "Abrir el %{content} original ↗"
+
+msgid "Before this %{content}"
+msgstr "Antes de este %{content}"
+
+msgid "Before"
+msgstr "Antes"
+
+msgid "reported changing"
+msgstr "declara haber cambiado"
+
+msgid "completed"
+msgstr "respuestas"
+
+msgid "of %{total} answered"
+msgstr "de %{total} respondidas"
+
+msgid "Enter the six-digit code sent to %{email}. It expires in 10 minutes."
+msgstr "Introduce el código de seis cifras enviado a %{email}. Caduca en 10 minutos."
+
+msgid "Did this %{content} change your mind? Record your before and now positions."
+msgstr "¿Te ha hecho cambiar de opinión este %{content}? Indica qué pensabas antes y qué piensas ahora."
+
+msgid "of %{count} authenticated participant says they changed at least one position."
+msgstr "de %{count} participante con sesión iniciada afirma haber cambiado de opinión al menos una vez."
+
+msgid "of %{count} authenticated participants say they changed at least one position."
+msgstr "de %{count} participantes con sesión iniciada afirman haber cambiado de opinión al menos una vez."
+
+msgid "I consent to YouCongress recording my private votes, Reconsider answers and My Council delegations. These choices may reveal my political opinions. YouCongress uses them to calculate delegated votes, tally results and compare before-and-after answers. I can withdraw consent in Settings."
+msgstr "Doy mi consentimiento para que YouCongress registre mis votos privados, mis respuestas de Reconsider y mis delegaciones en Mi Consejo. Estas decisiones pueden revelar mis opiniones políticas. YouCongress las utiliza para calcular los votos delegados, contar los resultados y comparar las respuestas de antes y después. Puedo retirar mi consentimiento en Ajustes."
+
+msgid "Share your Reconsider page"
+msgstr "Comparte tu página de Reconsider"
+
+msgid "Share this link with your audience"
+msgstr "Comparte este enlace con tu público"
+
+msgid "Copy link"
+msgstr "Copiar enlace"
+
+msgid "Link copied!"
+msgstr "¡Enlace copiado!"
+
+msgid "Copy link to your Reconsider page"
+msgstr "Copiar enlace a tu página de Reconsider"
+
+msgid "Hide results"
+msgstr "Ocultar resultados"
+
+msgid "See results"
+msgstr "Ver resultados"
+
+msgid "Add this link to your video's description or pin it in a comment."
+msgstr "Añade este enlace a la descripción del vídeo o fíjalo en un comentario."
+
+msgid "Add a link or button to this page in your article."
+msgstr "Incluye un enlace o un botón que lleve a esta página en tu artículo."
+
+msgid "Voting activity"
+msgstr "Actividad de la votación"
+
+msgid "Visits"
+msgstr "Visitas"
+
+msgid "First answer"
+msgstr "Primera respuesta"
+
+msgid "All questions answered"
+msgstr "Todas las preguntas respondidas"
+
+msgid "Sign-in started"
+msgstr "Intentos de inicio de sesión"
+
+msgid "Returned signed in"
+msgstr "Regresos con sesión iniciada"
+
+msgid "Votes saved"
+msgstr "Votos guardados"
+
+msgid "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals."
+msgstr "Cada paso cuenta acciones. Las visitas repetidas pueden volver a contar. Se excluye a quienes gestionan la página. Quienes ya han iniciado sesión omiten ese paso. Actualiza la página para ver los últimos datos."
+
+msgid "Confirm your email and that you are 18 or over before enabling voting."
+msgstr "Confirma tu correo y que tienes 18 años o más antes de activar la votación."
+
+msgid "Please check the consent box to enable voting. You can also choose Not now."
+msgstr "Marca la casilla de consentimiento para activar la votación. También puedes elegir «Ahora no»."
+
+msgid "Voting enabled for private votes, Reconsider responses and My Council delegations."
+msgstr "Se ha activado la votación para votos privados, respuestas de Reconsider y delegaciones de Mi Consejo."
+
+msgid "Please review the current voting consent and choose again."
+msgstr "Revisa el consentimiento de votación actual y elige de nuevo."
+
+msgid "Please confirm you are 18 or over to participate."
+msgstr "Confirma que tienes 18 años o más para participar."

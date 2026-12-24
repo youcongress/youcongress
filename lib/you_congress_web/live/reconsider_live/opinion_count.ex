@@ -8,7 +8,7 @@ defmodule YouCongressWeb.ReconsiderLive.OpinionCount do
   def render(assigns) do
     ~H"""
     <span class="shrink-0 whitespace-nowrap text-right text-sm font-normal text-gray-500">
-      ({@count} {if @count == 1, do: "opinion", else: "opinions"})
+      ({@count} {if @count == 1, do: gettext("opinion"), else: gettext("opinions")})
     </span>
     """
   end

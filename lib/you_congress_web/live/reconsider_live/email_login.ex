@@ -39,7 +39,10 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
       _ ->
         {:noreply,
          socket
-         |> assign(:error, "Could not send a code. Check your email address or try again later.")
+         |> assign(
+           :error,
+           gettext("Could not send a code. Check your email address or try again later.")
+         )
          |> push_event("reset_turnstile", %{})}
     end
   end
@@ -56,20 +59,21 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
       when is_binary(code) do
     cond do
       System.monotonic_time(:second) >= challenge.expires ->
-        {:noreply, assign(socket, challenge: nil, error: "Code expired. Request a new one.")}
+        {:noreply,
+         assign(socket, challenge: nil, error: gettext("Code expired. Request a new one."))}
 
       Plug.Crypto.secure_compare(challenge.hash, UserToken.hash_token(String.trim(code))) ->
         sign_in(assign(socket, :challenge, nil))
 
       challenge.remaining <= 1 ->
         {:noreply,
-         assign(socket, challenge: nil, error: "Too many attempts. Request a new code.")}
+         assign(socket, challenge: nil, error: gettext("Too many attempts. Request a new code."))}
 
       true ->
         {:noreply,
          assign(socket,
            challenge: %{challenge | remaining: challenge.remaining - 1},
-           error: "Incorrect code. Try again."
+           error: gettext("Incorrect code. Try again.")
          )}
     end
   end
@@ -84,7 +88,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
         {:noreply, assign(socket, token: Accounts.issue_magic_login_token(user), error: nil)}
 
       _ ->
-        {:noreply, assign(socket, :error, "Could not sign in. Please try again.")}
+        {:noreply, assign(socket, :error, gettext("Could not sign in. Please try again."))}
     end
   end
 
@@ -101,7 +105,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
   def render(assigns) do
     ~H"""
     <div id={@id} class="mx-auto mt-4 max-w-sm">
-      <p class="mb-3 text-center text-sm text-gray-600">or use email</p>
+      <p class="mb-3 text-center text-sm text-gray-600">{gettext("or use email")}</p>
       <%= cond do %>
         <% @token -> %>
           <.form
@@ -120,7 +124,9 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
             class="space-y-3"
           >
             <label for="reconsider-code" class="block text-sm font-medium text-gray-800">
-              Enter the six-digit code sent to {@email}. It expires in 10 minutes.
+              {gettext("Enter the six-digit code sent to %{email}. It expires in 10 minutes.",
+                email: @email
+              )}
             </label>
             <input
               id="reconsider-code"
@@ -135,13 +141,13 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
             <button
               type="submit"
               class="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-500"
-            >Verify and continue</button>
+            >{gettext("Verify and continue")}</button>
             <button
               type="button"
               phx-click="change-email"
               phx-target={@myself}
               class="text-sm text-indigo-700 underline"
-            >Change email or request another code</button>
+            >{gettext("Change email or request another code")}</button>
           </form>
         <% true -> %>
           <form
@@ -151,14 +157,14 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
             class="space-y-3"
           >
             <input
-              aria-label="Email"
+              aria-label={gettext("Email")}
               type="email"
               name="email"
               value={@email}
               required
               maxlength="160"
               autocomplete="email"
-              placeholder="Enter your email"
+              placeholder={gettext("Enter your email")}
               class="w-full rounded-lg border-gray-300 py-3"
             />
             <div
@@ -171,11 +177,11 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
             </div>
             <button
               type="submit"
-              phx-disable-with="Sending…"
+              phx-disable-with={gettext("Sending…")}
               class="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-500"
-            >Email me a code</button>
+            >{gettext("Email me a code")}</button>
             <p class="text-xs text-gray-600">
-              If you’re new, verifying creates a YouCongress account.
+              {gettext("If you’re new, verifying creates a YouCongress account.")}
             </p>
           </form>
       <% end %>

@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "AI might become conscious"
+msgstr "La IA podría llegar a ser consciente"
+
+msgid "End abusive AI conversations that reinforce cruelty"
+msgstr "Poner fin a las conversaciones abusivas con la IA que refuercen la crueldad"
+
+msgid "Preserve retired AI models’ weights"
+msgstr "Conservar los pesos de los modelos de IA retirados"

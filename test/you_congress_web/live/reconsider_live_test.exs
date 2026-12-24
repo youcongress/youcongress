@@ -42,6 +42,20 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     }
   end
 
+  test "Spanish questions default to Spanish with an English override", %{conn: conn} = context do
+    Repo.update!(Ecto.Changeset.change(context.reconsideration, title: "¿Es consciente la IA?"))
+    [item] = context.reconsideration.reconsideration_statements
+    Repo.update!(Ecto.Changeset.change(item, statement_title: "AI might become conscious"))
+
+    {:ok, view, _} = live(conn, reconsideration_path(context))
+    assert has_element?(view, "#reconsider-page[lang=es]", "La IA podría llegar a ser consciente")
+    assert has_element?(view, "#reconsider-auth", "Continuar con Google")
+    assert has_element?(view, "#reconsider-email-form", "Enviarme un código")
+    assert has_element?(view, "#reconsider-language", "English")
+    {:ok, view, _} = live(conn, reconsideration_path(context) <> "?lang=en")
+    assert has_element?(view, "#reconsider-page[lang=en]", "AI might become conscious")
+  end
+
   test "a guest cannot submit responses before authentication and consent",
        %{conn: conn} = context do
     {:ok, view, html} = live(conn, reconsideration_path(context))

@@ -13,7 +13,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   @answers [:for, :abstain, :against]
   @empty_response_params %{"answers" => %{}}
   @impl true
-  def mount(%{"username" => username, "slug" => slug}, session, socket) do
+  def mount(%{"username" => username, "slug" => slug} = params, session, socket) do
     current_user = assign_current_user(socket, session["user_token"]).assigns.current_user
 
     reconsideration =
@@ -22,7 +22,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     return_to =
       ~p"/@#{reconsideration.creator.username}/r/#{reconsideration.slug}"
 
-    draft_consent_path = ~p"/account/voting?#{%{return_to: return_to <> "?save_draft=true"}}"
+    locale = page_locale(params["lang"], reconsideration.title)
+    Gettext.put_locale(YouCongressWeb.Gettext, locale)
+    language_path = return_to <> if(locale == "es", do: "?lang=en", else: "?lang=es")
+    explicit = params["lang"] in ["en", "es"] or locale == "es"
+    return_to = if explicit, do: return_to <> "?lang=" <> locale, else: return_to
+    save_path = return_to <> if(explicit, do: "&", else: "?") <> "save_draft=true"
+    draft_consent_path = ~p"/account/voting?#{%{return_to: save_path}}"
 
     socket =
       socket
@@ -30,6 +36,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:reconsideration, reconsideration)
       |> assign(:can_manage_reconsideration, manager?(current_user, reconsideration))
       |> assign(:return_to, return_to)
+      |> assign(:locale, locale)
+      |> assign(:language_path, language_path)
       |> assign(:draft_consent_path, draft_consent_path)
       |> assign(:answers, @answers)
       |> assign(:form_params, @empty_response_params)
@@ -121,12 +129,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       {:noreply,
        socket
        |> assign(:form_params, params)
-       |> put_flash(:error, "Choose a before and now answer for every statement.")}
+       |> put_flash(:error, gettext("Choose a before and now answer for every statement."))}
     end
   end
 
   def handle_event("submit", _params, socket) do
-    {:noreply, put_flash(socket, :error, "Choose a before and now answer for every statement.")}
+    {:noreply,
+     put_flash(socket, :error, gettext("Choose a before and now answer for every statement."))}
   end
 
   def handle_event(
@@ -191,13 +200,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
     case result do
       {:ok, :removed} ->
-        put_flash(socket, :info, "Your response has been removed.")
+        put_flash(socket, :info, gettext("Your response has been removed."))
 
       {:error, :not_submitted} ->
         socket
 
       {:error, _reason} ->
-        put_flash(socket, :error, "We could not remove your response. Please try again.")
+        put_flash(socket, :error, gettext("We could not remove your response. Please try again."))
     end
   end
 
@@ -212,7 +221,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         {:noreply,
          socket
          |> count_stage("saved")
-         |> put_flash(:info, "Your response has been saved.")
+         |> put_flash(:info, gettext("Your response has been saved."))
          |> assign_participation()}
 
       {:error, :already_submitted} ->
@@ -222,7 +231,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         {:noreply,
          socket
          |> assign(:form_params, params)
-         |> put_flash(:error, "Choose a before and now answer for every statement.")}
+         |> put_flash(:error, gettext("Choose a before and now answer for every statement."))}
 
       {:error, {:invalid_opinion, statement_id, changeset}} ->
         title =
@@ -239,13 +248,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         {:noreply,
          socket
          |> assign(:form_params, params)
-         |> put_flash(:error, "Too many submissions. Please wait before trying again.")}
+         |> put_flash(:error, gettext("Too many submissions. Please wait before trying again."))}
 
       {:error, _reason} ->
         {:noreply,
          socket
          |> assign(:form_params, params)
-         |> put_flash(:error, "We could not save your response. Please try again.")}
+         |> put_flash(:error, gettext("We could not save your response. Please try again."))}
     end
   end
 
@@ -307,9 +316,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   defp changed?(%{before_answer: before_answer, after_answer: after_answer}),
     do: before_answer != after_answer
 
-  defp answer_label(:for), do: "For"
-  defp answer_label(:against), do: "Against"
-  defp answer_label(:abstain), do: "Abstain"
+  defp answer_label(:for), do: gettext("For")
+  defp answer_label(:against), do: gettext("Against")
+  defp answer_label(:abstain), do: gettext("Abstain")
 
   defp answer_classes(:for),
     do: "peer-checked:border-green-600 peer-checked:bg-green-50 peer-checked:text-green-800"
@@ -322,8 +331,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
   defp author_name(author), do: author.name || author.twitter_username || "YouCongress author"
 
-  defp content_label(%{content_type: :video}), do: "video"
-  defp content_label(_), do: "article"
+  defp content_label(%{content_type: :video}), do: gettext("video")
+  defp content_label(_), do: gettext("article")
 
   defp creator?(%{author_id: author_id}, %{creator_id: author_id}) when not is_nil(author_id),
     do: true
@@ -335,15 +344,23 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   end
 
   defp share_instruction(%{content_type: :video}) do
-    "Add this link to your video's description or pin it in a comment."
+    gettext("Add this link to your video's description or pin it in a comment.")
   end
 
   defp share_instruction(_reconsideration) do
-    "Add a link or button to this page in your article."
+    gettext("Add a link or button to this page in your article.")
+  end
+
+  defp page_locale(lang, _) when lang in ["en", "es"], do: lang
+
+  defp page_locale(_, title) do
+    if String.starts_with?(String.trim_leading(title), ["¿", "¡"]), do: "es", else: "en"
   end
 
   defp default_description(reconsideration) do
-    "Did this #{content_label(reconsideration)} change your mind? Record your before and now positions."
+    gettext("Did this %{content} change your mind? Record your before and now positions.",
+      content: content_label(reconsideration)
+    )
   end
 
   defp results_toggle_path(reconsideration, true, false) do
@@ -359,6 +376,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     ~H"""
     <div
       id="reconsider-page"
+      lang={@locale}
       phx-hook="ReconsiderDraft"
       data-draft-key={"reconsider-draft:#{@reconsideration.id}"}
       data-completed={to_string(@completed)}
@@ -368,22 +386,22 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       <section
         :if={@can_manage_reconsideration}
         id="reconsider-share-banner"
-        aria-label="Share your Reconsider page"
+        aria-label={gettext("Share your Reconsider page")}
         class="mb-8 flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 sm:flex-row sm:items-center"
       >
         <div class="flex-1 text-sm text-indigo-950">
-          <p class="font-semibold">Share this link with your audience</p>
+          <p class="font-semibold">{gettext("Share this link with your audience")}</p>
           <p class="mt-0.5 text-indigo-800">{share_instruction(@reconsideration)}</p>
         </div>
         <button
           type="button"
           data-copy-current-url
           data-copy-url={@return_to}
-          data-copy-success-label="Link copied!"
-          aria-label="Copy link to your Reconsider page"
+          data-copy-success-label={gettext("Link copied!")}
+          aria-label={gettext("Copy link to your Reconsider page")}
           class="inline-flex flex-none items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
         >
-          <.icon name="hero-link" class="h-4 w-4" /> Copy link
+          <.icon name="hero-link" class="h-4 w-4" /> {gettext("Copy link")}
         </button>
         <.link
           :if={!@completed}
@@ -391,21 +409,25 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           patch={results_toggle_path(@reconsideration, @show_results, @completed)}
           class="inline-flex flex-none items-center justify-center rounded-md border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
         >
-          {if @show_results and not @completed, do: "Hide results", else: "See results"}
+          {if @show_results and not @completed,
+            do: gettext("Hide results"),
+            else: gettext("See results")}
         </.link>
       </section>
 
       <details :if={@counts} id="reconsider-counts" class="mb-6 rounded-xl border border-gray-200 p-4">
-        <summary class="cursor-pointer font-semibold text-gray-800">Voting activity</summary>
+        <summary class="cursor-pointer font-semibold text-gray-800">
+          {gettext("Voting activity")}
+        </summary>
         <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div :for={
             {stage, label} <- [
-              {"visit", "Visits"},
-              {"started", "First answer"},
-              {"completed", "All questions answered"},
-              {"sign_in", "Sign-in started"},
-              {"signed_in", "Returned signed in"},
-              {"saved", "Votes saved"}
+              {"visit", gettext("Visits")},
+              {"started", gettext("First answer")},
+              {"completed", gettext("All questions answered")},
+              {"sign_in", gettext("Sign-in started")},
+              {"signed_in", gettext("Returned signed in")},
+              {"saved", gettext("Votes saved")}
             ]
           }>
             <dt class="text-sm text-gray-600">{label}</dt>
@@ -413,10 +435,21 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           </div>
         </dl>
         <p class="mt-3 text-xs text-gray-500">
-          Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals.
+          {gettext(
+            "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals."
+          )}
         </p>
       </details>
 
+      <div class="mb-2 text-right">
+        <.link
+          id="reconsider-language"
+          href={@language_path}
+          class="text-sm font-medium text-indigo-700 underline"
+        >
+          {if @locale == "es", do: "English", else: "Español"}
+        </.link>
+      </div>
       <div class="mb-8 text-center">
         <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-indigo-600">Reconsider</p>
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">{@reconsideration.title}</h1>
@@ -428,7 +461,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           id="reconsider-creator-attribution"
           class="mt-2 text-sm text-gray-500"
         >
-          Created on YouCongress by {author_name(@reconsideration.creator)}
+          {gettext("Created on YouCongress by")} {author_name(@reconsideration.creator)}
         </p>
         <%= if video_id = YouTube.video_id(@reconsideration) do %>
           <div class="mx-auto mt-6 aspect-video max-w-lg overflow-hidden rounded-xl bg-gray-100 shadow-sm">
@@ -460,20 +493,20 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               />
               <span class="absolute inset-0 bg-black/20 group-hover:bg-black/30" aria-hidden="true"></span>
               <span class="relative inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white shadow-lg group-hover:bg-indigo-500">
-                <.icon name="hero-play-solid" class="h-5 w-5" /> Play video
+                <.icon name="hero-play-solid" class="h-5 w-5" /> {gettext("Play video")}
               </span>
             </button>
           </div>
           <div :if={!@load_video} class="mx-auto mt-2 max-w-lg">
             <p id="reconsider-video-privacy" class="text-xs leading-relaxed text-gray-600">
-              Playing shares your IP address and browser data with YouTube.
+              {gettext("Playing shares your IP address and browser data with YouTube.")}
               <.link
                 href={~p"/privacy-policy#youtube-videos"}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-indigo-700 underline"
               >
-                Privacy details
+                {gettext("Privacy details")}
               </.link>
             </p>
           </div>
@@ -484,7 +517,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             phx-click="unload-video"
             class="mt-2 text-sm text-gray-500 underline"
           >
-            Unload video
+            {gettext("Unload video")}
           </button>
         <% else %>
           <.link
@@ -493,7 +526,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             rel="noopener noreferrer"
             class="mt-5 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
           >
-            Open the original {content_label(@reconsideration)} ↗
+            {gettext("Open the original %{content} ↗", content: content_label(@reconsideration))}
           </.link>
         <% end %>
       </div>
@@ -501,20 +534,30 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       <%= if @show_results do %>
         <section id="reconsider-results" class="space-y-6">
           <p :if={@completed} role="status" class="text-center font-semibold text-green-700">
-            Your votes have been counted.
+            {gettext("Your votes have been counted.")}
           </p>
           <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-6 text-center">
             <p class="text-sm font-semibold uppercase tracking-wide text-indigo-700">
-              Community result
+              {gettext("Community result")}
             </p>
             <p class="mt-2 text-4xl font-bold text-gray-900">{@stats.changed_percent}%</p>
             <p class="mt-1 text-gray-700">
-              of {@stats.total_participants} authenticated {if @stats.total_participants == 1,
-                do: "participant says",
-                else: "participants say"} they changed at least one position.
+              {if @stats.total_participants == 1,
+                do:
+                  gettext(
+                    "of %{count} authenticated participant says they changed at least one position.",
+                    count: @stats.total_participants
+                  ),
+                else:
+                  gettext(
+                    "of %{count} authenticated participants say they changed at least one position.",
+                    count: @stats.total_participants
+                  )}
             </p>
             <p class="mt-3 text-xs text-gray-500">
-              This is a self-reported result from a self-selected audience, not a representative poll.
+              {gettext(
+                "This is a self-reported result from a self-selected audience, not a representative poll."
+              )}
             </p>
           </div>
 
@@ -530,13 +573,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 href={~p"/p/#{item.statement.slug}"}
                 class="hover:text-indigo-600 hover:underline"
               >
-                {item.statement_title}
+                {Gettext.dgettext(YouCongressWeb.Gettext, "statements", item.statement_title)}
               </.link>
               <OpinionCount.render count={item.statement.opinions_count} />
             </h2>
 
             <div class="mt-4">
-              <h3 class="text-sm font-semibold text-gray-700">Community responses</h3>
+              <h3 class="text-sm font-semibold text-gray-700">{gettext("Community responses")}</h3>
               <div
                 id={"community-transitions-#{item.statement_id}"}
                 class="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200"
@@ -554,7 +597,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                     {answer_label(transition.after_answer)}
                   </span>
                   <span class="ml-auto text-gray-600">
-                    {transition.count} {if transition.count == 1, do: "response", else: "responses"} ({transition.percent}%)
+                    {transition.count} {if transition.count == 1,
+                      do: gettext("response"),
+                      else: gettext("responses")} ({transition.percent}%)
                   </span>
                 </div>
               </div>
@@ -562,8 +607,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
             <div class="mt-4">
               <div class="mb-1 flex justify-between text-xs text-gray-500">
-                <span>{statement_stat.changed_percent}% reported changing</span>
-                <span>{statement_stat.total} completed</span>
+                <span>{statement_stat.changed_percent}% {gettext("reported changing")}</span>
+                <span>{statement_stat.total} {gettext("completed")}</span>
               </div>
               <div class="h-2 overflow-hidden rounded-full bg-gray-100">
                 <div class={[
@@ -579,21 +624,23 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               id={"your-response-#{item.statement_id}"}
               class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-3"
             >
-              <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Your response</p>
+              <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                {gettext("Your response")}
+              </p>
               <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <span class="rounded-full bg-white px-3 py-1 ring-1 ring-inset ring-gray-200">
-                  Before: {answer_label(response.before_answer)}
+                  {gettext("Before")}: {answer_label(response.before_answer)}
                 </span>
                 <span aria-hidden="true">→</span>
                 <span class="rounded-full bg-indigo-100 px-3 py-1 font-semibold text-indigo-800">
-                  Now: {answer_label(response.after_answer)}
+                  {gettext("Now")}: {answer_label(response.after_answer)}
                 </span>
                 <span class={[
                   "ml-auto rounded-full px-3 py-1 font-semibold",
                   changed?(response) && "bg-amber-100 text-amber-800",
                   !changed?(response) && "bg-gray-200 text-gray-600"
                 ]}>
-                  {if changed?(response), do: "Changed", else: "Unchanged"}
+                  {if changed?(response), do: gettext("Changed"), else: gettext("Unchanged")}
                 </span>
               </div>
             </div>
@@ -617,10 +664,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               id="remove-reconsider-response"
               type="button"
               phx-click="remove-response"
-              data-confirm="Remove your response and any linked delegations? Any opinions you posted with this response will also be deleted."
+              data-confirm={
+                gettext(
+                  "Remove your response and any linked delegations? Any opinions you posted with this response will also be deleted."
+                )
+              }
               class="text-sm font-semibold text-red-700 hover:text-red-600 hover:underline"
             >
-              Remove my response
+              {gettext("Remove my response")}
             </button>
           </div>
         </section>
@@ -632,9 +683,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           class="space-y-6"
         >
           <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 class="text-xl font-semibold text-gray-900">Did this change your mind?</h2>
+            <h2 class="text-xl font-semibold text-gray-900">
+              {gettext("Did this change your mind?")}
+            </h2>
             <p class="mt-2 text-sm text-gray-600">
-              For each statement, tell us what you thought before and what you think now.
+              {gettext("For each statement, tell us what you thought before and what you think now.")}
             </p>
           </div>
 
@@ -645,7 +698,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           >
             <legend class="w-full px-1 text-base font-semibold text-gray-900">
               <span class="flex items-baseline justify-between gap-3">
-                <span>{index}. {item.statement_title}</span>
+                <span>{index}. {Gettext.dgettext(
+                  YouCongressWeb.Gettext,
+                  "statements",
+                  item.statement_title
+                )}</span>
                 <OpinionCount.render count={item.statement.opinions_count} />
               </span>
             </legend>
@@ -653,7 +710,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             <div class="mt-4 grid gap-5 md:grid-cols-2">
               <div>
                 <p class="mb-2 text-sm font-semibold text-gray-700">
-                  Before this {content_label(@reconsideration)}
+                  {gettext("Before this %{content}", content: content_label(@reconsideration))}
                 </p>
                 <div class="grid grid-cols-3 gap-2">
                   <label :for={answer <- @answers} class="cursor-pointer">
@@ -673,7 +730,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       required
                     />
                     <span class={[
-                      "block rounded-lg border border-gray-200 px-2 py-2 text-center text-sm font-medium hover:bg-gray-50",
+                      "block rounded-lg border border-gray-200 px-1 py-3 text-center text-sm font-medium hover:bg-gray-50 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600",
                       answer_classes(answer)
                     ]}>
                       {answer_label(answer)}
@@ -683,7 +740,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               </div>
 
               <div>
-                <p class="mb-2 text-sm font-semibold text-gray-700">Now</p>
+                <p class="mb-2 text-sm font-semibold text-gray-700">{gettext("Now")}</p>
                 <div class="grid grid-cols-3 gap-2">
                   <label :for={answer <- @answers} class="cursor-pointer">
                     <input
@@ -703,7 +760,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                       required
                     />
                     <span class={[
-                      "block rounded-lg border border-gray-200 px-2 py-2 text-center text-sm font-medium hover:bg-gray-50",
+                      "block rounded-lg border border-gray-200 px-1 py-3 text-center text-sm font-medium hover:bg-gray-50 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600",
                       answer_classes(answer)
                     ]}>
                       {answer_label(answer)}
@@ -720,14 +777,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               class="mt-4"
             >
               <summary class="w-fit cursor-pointer text-sm text-gray-500 hover:text-gray-700 hover:underline">
-                Explain why
+                {gettext("Explain why")}
               </summary>
               <div class="mt-2 space-y-2">
                 <label
                   for={"reconsider-comment-#{item.statement_id}"}
                   class="block text-sm font-semibold text-gray-700"
                 >
-                  Public comment (optional)
+                  {gettext("Public comment (optional)")}
                 </label>
                 <textarea
                   id={"reconsider-comment-#{item.statement_id}"}
@@ -741,8 +798,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                   id={"reconsider-comment-disclosure-#{item.statement_id}"}
                   class="text-sm text-gray-600"
                 >
-                  Saving with a comment publishes it and your after-vote under your name.
-                  Leave it blank to keep your Reconsider vote private.
+                  {gettext(
+                    "Saving with a comment publishes it and your after-vote under your name. Leave it blank to keep your Reconsider vote private."
+                  )}
                 </p>
               </div>
             </details>
@@ -755,14 +813,18 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
             >
               <h2 class="text-center text-2xl font-bold text-indigo-950">
-                <span data-save-title>Save your votes</span>
-                <span data-ready-title hidden>Your votes are ready!</span>
+                <span data-save-title>{gettext("Save your votes")}</span>
+                <span data-ready-title hidden>{gettext("Your votes are ready!")}</span>
               </h2>
               <p class="mx-auto mt-2 max-w-md text-center text-gray-700">
-                Sign in and enable voting to count your votes and compare them with the group.
+                {gettext(
+                  "Sign in and enable voting to count your votes and compare them with the group."
+                )}
               </p>
               <p class="mt-2 text-center text-sm text-gray-700">
-                Votes are private unless you add a comment. A comment makes that vote public under your name.
+                {gettext(
+                  "Votes are private unless you add a comment. A comment makes that vote public under your name."
+                )}
               </p>
               <div class="mx-auto mt-5 max-w-sm" data-save-reconsider-draft>
                 <LoginButtons.render
@@ -778,14 +840,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 return_to={@draft_consent_path}
               />
               <p class="mt-3 text-xs text-gray-600">
-                We save your answers, which may reveal political opinions.
+                {gettext("We save your answers, which may reveal political opinions.")}
                 <.link
                   href={~p"/privacy-policy"}
                   target="_blank"
                   rel="noopener noreferrer"
                   class="underline"
                 >
-                  Privacy policy
+                  {gettext("Privacy policy")}
                 </.link>
               </p>
             </div>
@@ -797,16 +859,17 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 data-save-reconsider-draft
                 class="block w-full rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
               >
-                Continue to save my response
+                {gettext("Continue to save my response")}
               </.link>
               <p class="mt-3 text-xs text-gray-600">
-                Your draft answers stay in this browser tab until you consent
-                to saving them.
+                {gettext(
+                  "Your draft answers stay in this browser tab until you consent to saving them."
+                )}
               </p>
             </div>
 
             <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
-              Removing your response…
+              {gettext("Removing your response…")}
             </p>
 
             <button
@@ -815,13 +878,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               disabled={@removal_ref != nil}
               class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
             >
-              Save my response
+              {gettext("Save my response")}
             </button>
 
             <p class="text-center text-xs text-gray-500">
-              Responses are shown in aggregate. If you have a public opinion on any of these
-              statements, it may appear under your name in these results. You can remove your
-              response at any time.
+              {gettext(
+                "Responses are shown in aggregate. If you have a public opinion on any of these statements, it may appear under your name in these results. You can remove your response at any time."
+              )}
             </p>
           </section>
 
@@ -833,8 +896,10 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             <div class="flex items-center justify-between gap-3">
               <p role="status" class="text-sm font-medium text-gray-800">
                 <span data-count>0</span>
-                of {length(@reconsideration.reconsideration_statements)} answered
-                <span class="block text-xs text-gray-600">Not submitted yet</span>
+                {gettext("of %{total} answered",
+                  total: length(@reconsideration.reconsideration_statements)
+                )}
+                <span class="block text-xs text-gray-600">{gettext("Not submitted yet")}</span>
               </p>
               <button
                 type="button"
@@ -842,7 +907,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 data-go-save
                 class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
               >
-                Save my votes →
+                {gettext("Save my votes →")}
               </button>
             </div>
           </div>
