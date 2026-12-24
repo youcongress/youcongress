@@ -64,13 +64,17 @@ export async function completeEmailSignup(page: Page, { enableVoting = false } =
   const link = await emailLink(email);
   await page.goto(link);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await confirmAge(page, enableVoting);
+  return { email, link };
+}
+
+export async function confirmAge(page: Page, enableVoting: boolean) {
   await expect(page).toHaveURL(/\/account\/age/);
   const consent = page.locator('#voting-consent-checkbox');
   await expect(consent).not.toBeChecked();
   if (enableVoting) await consent.check();
   await page.getByRole('checkbox', { name: 'I am 18 or over.' }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  return { email, link };
 }
 
 export async function logIn(page: Page, seed: Seed, email = seed.email, returnTo = '/settings') {

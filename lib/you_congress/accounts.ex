@@ -548,11 +548,17 @@ defmodule YouCongress.Accounts do
     deliver_user_magic_link(user, magic_login_url_fun, {:registration, opts})
   end
 
-  defp deliver_user_magic_link(user, magic_login_url_fun, email_kind) do
+  # Shared by email links and the same-tab flow after successful code verification.
+  def issue_magic_login_token(%User{} = user) do
     Repo.delete_all(UserToken.user_and_contexts_query(user, ["magic_login"]))
     {encoded_token, user_token} = UserToken.build_magic_login_token(user)
     Repo.insert!(user_token)
 
+    encoded_token
+  end
+
+  defp deliver_user_magic_link(user, magic_login_url_fun, email_kind) do
+    encoded_token = issue_magic_login_token(user)
     url = magic_login_url_fun.(encoded_token)
 
     case email_kind do

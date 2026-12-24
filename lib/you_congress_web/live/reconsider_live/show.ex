@@ -155,6 +155,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     {:noreply, finish_removal(socket, {:error, reason})}
   end
 
+  # The test adapter copies delivery receipts to the sending process.
+  def handle_info({:email, %Swoosh.Email{}}, socket), do: {:noreply, socket}
+
   defp finish_removal(socket, result) do
     socket = socket |> assign(:removal_ref, nil) |> assign_participation()
 
@@ -713,10 +716,16 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               <div class="mx-auto mt-5 max-w-sm" data-save-reconsider-draft>
                 <LoginButtons.render
                   prominent
+                  show_email={false}
                   return_to={@draft_consent_path}
                   email_action={:sign_up}
                 />
               </div>
+              <.live_component
+                module={YouCongressWeb.ReconsiderLive.EmailLogin}
+                id="reconsider-email"
+                return_to={@draft_consent_path}
+              />
               <p class="mt-3 text-xs text-gray-600">
                 We save your answers, which may reveal political opinions.
                 <.link

@@ -6,8 +6,6 @@ defmodule YouCongress.Accounts.UserNotifier do
   import Swoosh.Email
   import Plug.HTML, only: [html_escape: 1]
 
-  require Logger
-
   alias YouCongress.Mailer
   alias YouCongress.Accounts.User
   alias YouCongressWeb.Endpoint
@@ -23,9 +21,20 @@ defmodule YouCongress.Accounts.UserNotifier do
       |> html_body(html_body_content)
 
     with {:ok, _metadata} <- Mailer.deliver(email) do
-      Logger.debug(email)
       {:ok, email}
     end
+  end
+
+  def deliver_sign_in_code(email, code) do
+    title = "Your YouCongress sign-in code"
+    note = "Enter this code in the original tab within 10 minutes. Never share it with anyone."
+
+    deliver(
+      email,
+      title,
+      "#{title}: #{code}\n\n#{note}",
+      build_html_email(title, [{:code, code}, note], nil, nil)
+    )
   end
 
   def deliver_test do

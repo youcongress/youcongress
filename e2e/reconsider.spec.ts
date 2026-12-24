@@ -1,5 +1,22 @@
-import { randomUUID } from 'node:crypto';
-import { test, expect, live, logIn, newVoter, completeEmailSignup } from './support/fixtures';
+import { readFile } from 'node:fs/promises';
+import { randomUUID, createHash } from 'node:crypto';
+import { test, expect, live, logIn, newVoter, confirmAge } from './support/fixtures';
+
+async function verifyEmail(page: import('@playwright/test').Page, email = `e2e-${randomUUID()}@example.test`) {
+  await page.locator('#reconsider-email-form input[type=email]').fill(email);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  const codeInput = page.locator('#reconsider-code');
+  await expect(codeInput).toBeVisible();
+  const key = createHash('sha256').update(email).digest('hex');
+  const message = JSON.parse(await readFile(`tmp/playwright/mailbox/${key}.json`, 'utf8'));
+  const code = message.text.match(/\b[0-9]{6}\b/)[0];
+  const submit = page.getByRole('button', { name: 'Verify and continue' });
+  await codeInput.fill(code === '000000' ? '111111' : '000000');
+  await submit.click();
+  await expect(page.getByText('Incorrect code. Try again.')).toBeVisible();
+  await codeInput.fill(code);
+  await submit.click();
+}
 
 test('guest drafts remain local and cannot submit a Reconsider response', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
@@ -40,8 +57,8 @@ test('a guest Reconsider draft saves after email signup and voting consent', asy
   await statement.locator('input[name$="[after]"][value=for]').locator('..').click();
   await statement.getByText('Explain why', { exact: true }).click();
   await statement.getByRole('textbox', { name: 'Public comment (optional)' }).fill(comment);
-  await page.getByRole('link', { name: 'Sign up with email' }).click();
-  await completeEmailSignup(page, { enableVoting: true });
+  await verifyEmail(page);
+  await confirmAge(page, true);
   await expect(page).toHaveURL(seed.reconsiderPath);
   await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Now: For');
@@ -54,8 +71,8 @@ test('an incomplete draft stays editable after signup and voting consent', async
   await live(page, seed.reconsiderPath);
   const before = page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`);
   await before.locator('..').click();
-  await page.getByRole('link', { name: 'Sign up with email' }).click();
-  await completeEmailSignup(page, { enableVoting: true });
+  await verifyEmail(page);
+  await confirmAge(page, true);
   await expect(page).toHaveURL(seed.reconsiderPath);
   await expect(before).toBeChecked();
   await expect(page.getByRole('button', { name: 'Save my response' })).toBeVisible();

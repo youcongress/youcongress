@@ -9,6 +9,7 @@ defmodule YouCongressWeb.Components.LoginButtons do
   alias YouCongress.FeatureFlags
   alias YouCongressWeb.ReturnTo
 
+  attr :show_email, :boolean, default: true
   attr :prominent, :boolean, default: false
   attr :class, :string, default: ""
   attr :pending_actions, :string, default: nil
@@ -76,6 +77,7 @@ defmodule YouCongressWeb.Components.LoginButtons do
           </.link>
         <% end %>
         <.link
+          :if={@show_email}
           href={@email_href}
           class={
             if @prominent,

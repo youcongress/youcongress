@@ -73,10 +73,43 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ "No vote has been recorded."
     assert html =~ "Log in with Google"
     assert html =~ "Create an account"
-    assert html =~ ~s(href="/sign_up?)
+    assert has_element?(view, "#reconsider-email-form input[type=email]")
     assert html =~ URI.encode_www_form(URI.encode_www_form(reconsideration_path(context)))
     refute html =~ "pending_actions="
     refute html =~ "Community result"
+  end
+
+  test "the emailed code signs in an existing voter once, without submitting a vote",
+       %{conn: conn} = context do
+    user = context.creator
+    {:ok, view, _} = live(conn, reconsideration_path(context))
+    view |> form("#reconsider-email-form", email: user.email) |> render_submit()
+    assert_received {:email, %{subject: "Your YouCongress sign-in code"} = message}
+    [code] = Regex.run(~r/\b[0-9]{6}\b/, message.text_body)
+    view |> form("#reconsider-code-form", code: code) |> render_submit()
+    action = view |> element("#reconsider-sign-in") |> render()
+    [path] = action |> Floki.parse_fragment!() |> Floki.attribute("action")
+    token = List.last(String.split(path, "/"))
+    assert {:ok, logged_in} = Accounts.consume_magic_login_token(token)
+    assert logged_in.id == user.id
+    assert :error = Accounts.consume_magic_login_token(token)
+    refute Reconsiderations.participated?(context.reconsideration.id, user.author_id)
+  end
+
+  test "an exhausted email challenge does not create an account", %{conn: conn} = context do
+    email = unique_user_email()
+    {:ok, view, _} = live(conn, reconsideration_path(context))
+    view |> form("#reconsider-email-form", email: email) |> render_submit()
+    assert_received {:email, %{subject: "Your YouCongress sign-in code"} = message}
+    incorrect = if message.text_body =~ "000000", do: "111111", else: "000000"
+
+    for _ <- 1..5 do
+      view |> form("#reconsider-code-form", code: incorrect) |> render_submit()
+    end
+
+    assert has_element?(view, "#reconsider-email [role=alert]", "Too many attempts")
+    refute has_element?(view, "#reconsider-code-form")
+    refute Accounts.get_user_by_email(email)
   end
 
   test "a participant without consent can draft answers but cannot send or save them",

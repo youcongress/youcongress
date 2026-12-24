@@ -40,6 +40,10 @@ export default {
       }
     }
     this.onSubmit = event => {
+      if (event.target.id === 'reconsider-code-form') {
+        this.saveOnReturn = true
+        this.saveDraft()
+      }
       if (event.target.id === 'reconsider-form' && !event.target.hasAttribute('phx-submit')) {
         event.preventDefault()
         event.stopImmediatePropagation()
