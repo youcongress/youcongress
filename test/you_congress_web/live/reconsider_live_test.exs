@@ -112,6 +112,24 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     refute Accounts.get_user_by_email(email)
   end
 
+  test "only managers see aggregate activity and a guest cannot report a save",
+       %{conn: conn} = context do
+    {:ok, view, _} = live(conn, reconsideration_path(context))
+    refute has_element?(view, "#reconsider-counts")
+
+    for stage <- ~w(visit started started completed sign_in signed_in saved) do
+      render_hook(view, "progress", %{"stage" => stage})
+    end
+
+    counts = YouCongress.Reconsiderations.Counts.totals(context.reconsideration.id)
+    assert counts == %{"visit" => 1, "started" => 1, "completed" => 1, "sign_in" => 1}
+
+    {:ok, manager, _} = live(log_in_user(conn, context.creator), reconsideration_path(context))
+    assert has_element?(manager, "#reconsider-counts", "Voting activity")
+    render_hook(manager, "progress", %{"stage" => "visit"})
+    assert counts == YouCongress.Reconsiderations.Counts.totals(context.reconsideration.id)
+  end
+
   test "a participant without consent can draft answers but cannot send or save them",
        %{conn: conn} = context do
     participant = user_fixture(%{voting_consented_at: nil})
@@ -426,6 +444,10 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     assert has_element?(view, "#your-response-#{context.statement.id}", "Your response")
     assert has_element?(view, "#your-response-#{context.statement.id}", "Unchanged")
+
+    assert %{"saved" => 1} =
+             YouCongress.Reconsiderations.Counts.totals(context.reconsideration.id)
+
     refute has_element?(view, "#delegation-results")
     refute YouCongress.Delegations.delegating?(participant.author_id, context.delegate.id)
     assert html =~ "self-reported result"

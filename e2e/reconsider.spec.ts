@@ -153,6 +153,17 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
     await expect(visitor.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(visitor.locator('#suggested-delegates')).toHaveCount(0);
     await expect(visitor.locator('#reconsider-share-banner')).toHaveCount(0);
+    await expect(visitor.locator('#reconsider-counts')).toHaveCount(0);
+    await expect(visitor.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
+    const question = visitor.locator(`#statement-${seed.statement.id}`);
+    await question.locator('input[name$="[before]"][value=against]').locator('..').click();
+    await question.locator('input[name$="[after]"][value=for]').locator('..').click();
+    await verifyEmail(visitor);
+    await confirmAge(visitor, true);
+    await expect(visitor.locator('#reconsider-results')).toBeVisible();
+    await live(page, url);
+    await page.locator('#reconsider-counts summary').click();
+    await expect(page.locator('#reconsider-counts dd')).toHaveText(['1', '1', '1', '1', '1', '1']);
   } finally {
     await guest.close();
   }

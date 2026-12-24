@@ -4,6 +4,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Accounts
   alias YouCongress.Accounts.User
   alias YouCongress.Reconsiderations
+  alias YouCongress.Reconsiderations.Counts
   alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
@@ -51,6 +52,11 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:page_image_width, 1200)
       |> assign(:page_image_height, 630)
       |> assign_participation()
+      |> assign(:counted, MapSet.new())
+      |> assign(
+        :counts,
+        if(manager?(current_user, reconsideration), do: Counts.totals(reconsideration.id))
+      )
 
     {:ok, socket}
   end
@@ -70,7 +76,29 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     end
   end
 
+  # Client stages carry only a fixed name. Deduplicate within this LiveView
+  # and reserve the saved counter for a successful database submission.
+  defp count_stage(socket, stage) do
+    if socket.assigns.can_manage_reconsideration or MapSet.member?(socket.assigns.counted, stage) do
+      socket
+    else
+      Counts.increment(socket.assigns.reconsideration.id, stage)
+      update(socket, :counted, &MapSet.put(&1, stage))
+    end
+  end
+
   @impl true
+  def handle_event("progress", %{"stage" => stage}, socket)
+      when stage in ~w(visit started completed sign_in signed_in) do
+    user = socket.assigns.current_user
+
+    if (stage == "signed_in" and is_nil(user)) or (stage == "sign_in" and not is_nil(user)),
+      do: {:noreply, socket},
+      else: {:noreply, count_stage(socket, stage)}
+  end
+
+  def handle_event("progress", _, socket), do: {:noreply, socket}
+
   def handle_event("load-video", _params, socket) do
     {:noreply, assign(socket, :load_video, true)}
   end
@@ -183,6 +211,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       {:ok, _responses} ->
         {:noreply,
          socket
+         |> count_stage("saved")
          |> put_flash(:info, "Your response has been saved.")
          |> assign_participation()}
 
@@ -365,6 +394,28 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           {if @show_results and not @completed, do: "Hide results", else: "See results"}
         </.link>
       </section>
+
+      <details :if={@counts} id="reconsider-counts" class="mb-6 rounded-xl border border-gray-200 p-4">
+        <summary class="cursor-pointer font-semibold text-gray-800">Voting activity</summary>
+        <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div :for={
+            {stage, label} <- [
+              {"visit", "Visits"},
+              {"started", "First answer"},
+              {"completed", "All questions answered"},
+              {"sign_in", "Sign-in started"},
+              {"signed_in", "Returned signed in"},
+              {"saved", "Votes saved"}
+            ]
+          }>
+            <dt class="text-sm text-gray-600">{label}</dt>
+            <dd class="text-xl font-semibold">{Map.get(@counts, stage, 0)}</dd>
+          </div>
+        </dl>
+        <p class="mt-3 text-xs text-gray-500">
+          Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals.
+        </p>
+      </details>
 
       <div class="mb-8 text-center">
         <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-indigo-600">Reconsider</p>

@@ -8,6 +8,7 @@ export default {
   mounted() {
     this.key = this.el.dataset.draftKey
     this.owner = this.el.dataset.draftOwner
+    this.counted = new Set()
     this.answers = {}
     this.comments = {}
     this.saveOnReturn = false
@@ -15,6 +16,7 @@ export default {
       const draft = JSON.parse(sessionStorage.getItem(this.key))
       if (draft && Date.now() - draft.savedAt < maxAge &&
           (draft.owner === this.owner || draft.owner === 'guest')) {
+        this.returningGuest = draft.owner === 'guest' && this.owner !== 'guest' && draft.saveOnReturn
         this.answers = draft.answers || {}
         this.comments = draft.comments || {}
         this.saveOnReturn = draft.saveOnReturn === true
@@ -24,10 +26,17 @@ export default {
       }
     } catch (_) { /* Storage may be unavailable; in-page choices still work. */ }
 
+    if (this.returningGuest) {
+      this.count('signed_in')
+    } else if (!this.saveOnReturn) {
+      this.count('visit')
+    }
     this.onChange = event => {
       if (event.target.matches(answerSelector)) {
         this.answers[event.target.name] = event.target.value
-        this.updateAnswers()
+        const ready = this.updateAnswers()
+        this.count('started')
+        if (ready) this.count('completed')
       } else {
         return
       }
@@ -40,6 +49,7 @@ export default {
       }
     }
     this.onSubmit = event => {
+      if (event.target.id === 'reconsider-email-form') this.count('sign_in')
       if (event.target.id === 'reconsider-code-form') {
         this.saveOnReturn = true
         this.saveDraft()
@@ -56,6 +66,7 @@ export default {
         save.scrollIntoView({ block: 'center' })
       }
 
+      if (event.target.closest('[data-save-reconsider-draft] a')) this.count('sign_in')
       if (event.target.closest('[data-save-reconsider-draft] a, a[data-save-reconsider-draft]')) {
         this.saveOnReturn = true
         this.saveDraft()
@@ -94,7 +105,14 @@ export default {
     this.updateAnswers()
   },
 
+  count(stage) {
+    if (this.counted.has(stage)) return
+    this.counted.add(stage)
+    this.pushEvent('progress', { stage })
+  },
+
   updateAnswers() {
+    let ready = false
     const progress = this.el.querySelector('#reconsider-progress')
     if (progress) {
       const questions = [...this.el.querySelectorAll('#reconsider-form fieldset[id^="statement-"]')]
@@ -102,7 +120,7 @@ export default {
       const answered = counts.filter(count => count === 2).length
       progress.hidden = !counts.some(Boolean)
       progress.querySelector('[data-count]').textContent = answered
-      const ready = answered === questions.length
+      ready = answered === questions.length
       progress.querySelector('[data-go-save]').hidden = !ready
       const title = this.el.querySelector('[data-save-title]')
       if (title) {
@@ -114,6 +132,7 @@ export default {
     this.el.querySelectorAll('[data-reconsider-comment-field]').forEach(field => {
       field.hidden = !field.closest('fieldset').querySelector('[data-reconsider-after-vote]:checked')
     })
+    return ready
   },
 
   resumeDraft() {
