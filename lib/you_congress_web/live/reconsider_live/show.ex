@@ -3,20 +3,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
   alias YouCongress.Accounts
   alias YouCongress.Accounts.User
-  alias YouCongress.Authors
-  alias YouCongress.Delegations
   alias YouCongress.Reconsiderations
   alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
   alias YouCongressWeb.ReconsiderLive.OpinionCount
-  alias YouCongressWeb.SEO
 
   @answers [:for, :abstain, :against]
-  @empty_response_params %{"answers" => %{}, "delegate_ids" => []}
-  @search_limit 8
-  @minimum_query_length 2
-
+  @empty_response_params %{"answers" => %{}}
   @impl true
   def mount(%{"username" => username, "slug" => slug}, session, socket) do
     current_user = assign_current_user(socket, session["user_token"]).assigns.current_user
@@ -38,18 +32,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:draft_consent_path, draft_consent_path)
       |> assign(:answers, @answers)
       |> assign(:form_params, @empty_response_params)
-      |> assign(:delegate_query, "")
-      |> assign(:delegate_results, [])
-      |> assign(:delegate_selected_index, 0)
-      |> assign(:selected_extra_delegates, [])
-      |> assign(:new_people, [])
-      |> assign(:show_new_person_form, false)
-      |> assign(:new_person_form, new_person_form())
-      |> assign(:new_person_error, nil)
-      |> assign(:show_auth, false)
       |> assign(:removal_ref, nil)
       |> assign(:load_video, false)
-      |> assign(:pending_actions, nil)
       |> assign(:page_title, reconsideration.title)
       |> assign(
         :canonical_url,
@@ -101,15 +85,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   end
 
   def handle_event("submit", %{"response" => params}, socket) do
-    params = normalize_form_params(params, socket)
+    params = Map.take(params, ["answers"])
 
     if complete?(params, socket.assigns.reconsideration) do
-      submit_or_authenticate(socket, params)
+      submit_response(socket, params)
     else
       {:noreply,
        socket
        |> assign(:form_params, params)
-       |> assign(:show_auth, false)
        |> put_flash(:error, "Choose a before and now answer for every statement.")}
     end
   end
@@ -130,168 +113,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> Map.update(statement_id, %{moment => answer}, &Map.put(&1, moment, answer))
 
     {:noreply, update(socket, :form_params, &Map.put(&1, "answers", answers))}
-  end
-
-  def handle_event("toggle-delegate", %{"id" => id}, socket) do
-    ids = List.wrap(socket.assigns.form_params["delegate_ids"])
-    id = to_string(id)
-    ids = if id in ids, do: List.delete(ids, id), else: ids ++ [id]
-
-    {:noreply, update(socket, :form_params, &Map.put(&1, "delegate_ids", ids))}
-  end
-
-  def handle_event("select-council-list", %{"response" => %{"council_list_id" => id}}, socket) do
-    {:noreply, update(socket, :form_params, &Map.put(&1, "council_list_id", id))}
-  end
-
-  def handle_event("new-person-change", %{"new_person" => person_params}, socket) do
-    merged_params = Map.merge(socket.assigns.new_person_form.params, person_params)
-
-    {:noreply,
-     socket
-     |> assign(:new_person_form, new_person_form(merged_params))
-     |> assign(:new_person_error, nil)}
-  end
-
-  def handle_event("search-delegates", %{"delegate_search" => query}, socket)
-      when is_binary(query) do
-    results =
-      if searchable?(query) do
-        excluded_ids =
-          creator_delegate_ids(socket) ++
-            selected_extra_delegate_ids(socket) ++ current_author_ids(socket)
-
-        Authors.list_authors(
-          search: String.trim(query),
-          order_by_search_relevance: query,
-          limit: @search_limit
-        )
-        |> Authors.with_quote_counts()
-        |> Enum.reject(&(&1.id in excluded_ids))
-      else
-        []
-      end
-
-    {:noreply,
-     socket
-     |> assign(:delegate_query, query)
-     |> assign(:delegate_results, results)
-     |> assign(:delegate_selected_index, 0)}
-  end
-
-  def handle_event("search-delegates", _params, socket), do: {:noreply, socket}
-
-  def handle_event("add-delegate", %{"id" => id}, socket) do
-    with {:ok, id} <- parse_id(id),
-         delegate when not is_nil(delegate) <-
-           Enum.find(socket.assigns.delegate_results, &(&1.id == id)) do
-      {:noreply, select_extra_delegate(socket, delegate)}
-    else
-      _ -> {:noreply, socket}
-    end
-  end
-
-  def handle_event("restore-draft-delegates", %{"ids" => ids}, socket) when is_list(ids) do
-    excluded =
-      creator_delegate_ids(socket) ++
-        selected_extra_delegate_ids(socket) ++ current_author_ids(socket)
-
-    ids =
-      ids
-      |> Enum.flat_map(fn id ->
-        case parse_id(id) do
-          {:ok, id} when id in 1..9_223_372_036_854_775_807 -> [id]
-          _ -> []
-        end
-      end)
-      |> Enum.uniq()
-      |> Kernel.--(excluded)
-
-    authors =
-      Authors.list_authors(ids: ids)
-      |> Authors.with_quote_counts()
-      |> Map.new(&{&1.id, &1})
-
-    delegates = ids |> Enum.map(&authors[&1]) |> Enum.reject(&is_nil/1)
-    {:noreply, update(socket, :selected_extra_delegates, &(&1 ++ delegates))}
-  end
-
-  def handle_event("restore-draft-delegates", _params, socket), do: {:noreply, socket}
-
-  def handle_event("remove-extra-delegate", %{"id" => id}, socket) do
-    case parse_id(id) do
-      {:ok, id} ->
-        form_params =
-          Map.update(socket.assigns.form_params, "delegate_ids", [], fn ids ->
-            Enum.reject(ids || [], &(&1 == to_string(id)))
-          end)
-
-        {:noreply,
-         socket
-         |> assign(:form_params, form_params)
-         |> update(:selected_extra_delegates, &Enum.reject(&1, fn author -> author.id == id end))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "ArrowDown"}, socket) do
-    {:noreply, update_delegate_selected_index(socket, 1)}
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "ArrowUp"}, socket) do
-    {:noreply, update_delegate_selected_index(socket, -1)}
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "Enter"}, socket) do
-    case Enum.at(socket.assigns.delegate_results, socket.assigns.delegate_selected_index) do
-      nil -> {:noreply, socket}
-      delegate -> {:noreply, select_extra_delegate(socket, delegate)}
-    end
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "Escape"}, socket) do
-    {:noreply, assign(socket, :delegate_results, [])}
-  end
-
-  def handle_event("delegate-keydown", _params, socket), do: {:noreply, socket}
-
-  def handle_event("toggle-new-person", _params, socket) do
-    {:noreply,
-     socket
-     |> update(:show_new_person_form, &(!&1))
-     |> assign(:new_person_error, nil)}
-  end
-
-  def handle_event("add-new-person", _params, socket) do
-    params = socket.assigns.new_person_form.params
-
-    case validate_new_person(params) do
-      {:ok, person} ->
-        person = Map.put(person, "key", System.unique_integer([:positive]))
-
-        {:noreply,
-         socket
-         |> update(:new_people, &(&1 ++ [person]))
-         |> assign(:new_person_form, new_person_form())
-         |> assign(:new_person_error, nil)
-         |> assign(:show_new_person_form, false)}
-
-      {:error, message} ->
-        {:noreply, assign(socket, :new_person_error, message)}
-    end
-  end
-
-  def handle_event("remove-new-person", %{"key" => key}, socket) do
-    case parse_id(key) do
-      {:ok, key} ->
-        {:noreply,
-         update(socket, :new_people, &Enum.reject(&1, fn person -> person["key"] == key end))}
-
-      :error ->
-        {:noreply, socket}
-    end
   end
 
   def handle_event(
@@ -317,9 +138,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
        removal_ref: task.ref,
        completed: false,
        show_results: false,
-       form_params: @empty_response_params,
-       selected_extra_delegates: [],
-       new_people: []
+       form_params: @empty_response_params
      )}
   end
 
@@ -341,7 +160,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
     case result do
       {:ok, :removed} ->
-        put_flash(socket, :info, "Your response and delegations have been removed.")
+        put_flash(socket, :info, "Your response has been removed.")
 
       {:error, :not_submitted} ->
         socket
@@ -351,40 +170,17 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     end
   end
 
-  defp submit_or_authenticate(%{assigns: %{current_user: nil}} = socket, params) do
-    payload = %{
-      delegate_ids: [],
-      votes: %{},
-      reconsideration: %{
-        slug: socket.assigns.reconsideration.slug,
-        responses: params["answers"],
-        council_list_id: params["council_list_id"],
-        delegate_ids: params["delegate_ids"],
-        new_people: new_people_payload(socket)
-      }
-    }
-
-    {:noreply,
-     socket
-     |> assign(:form_params, params)
-     |> assign(:show_auth, true)
-     |> assign(:pending_actions, Jason.encode!(payload))}
-  end
-
-  defp submit_or_authenticate(socket, params) do
+  defp submit_response(socket, params) do
     case Reconsiderations.submit_response(
            socket.assigns.reconsideration,
            socket.assigns.current_user,
            params["answers"],
-           params["delegate_ids"],
-           params["council_list_id"],
-           new_people_payload(socket)
+           []
          ) do
       {:ok, _responses} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Your response and delegations have been saved.")
-         |> assign(:show_auth, false)
+         |> put_flash(:info, "Your response has been saved.")
          |> assign_participation()}
 
       {:error, :already_submitted} ->
@@ -395,12 +191,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
          socket
          |> assign(:form_params, params)
          |> put_flash(:error, "Choose a before and now answer for every statement.")}
-
-      {:error, {:invalid_person, message}} ->
-        {:noreply,
-         socket
-         |> assign(:form_params, params)
-         |> assign(:new_person_error, message)}
 
       {:error, {:invalid_opinion, statement_id, changeset}} ->
         title =
@@ -419,12 +209,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
          |> assign(:form_params, params)
          |> put_flash(:error, "Too many submissions. Please wait before trying again.")}
 
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply,
-         socket
-         |> assign(:form_params, params)
-         |> assign(:new_person_error, changeset_error(changeset))}
-
       {:error, _reason} ->
         {:noreply,
          socket
@@ -439,8 +223,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     |> assign(:show_results, false)
     |> assign(:personal_responses, %{})
     |> assign(:stats, nil)
-    |> assign(:council_lists, [])
-    |> assign(:existing_delegate_ids, [])
   end
 
   defp assign_participation(socket) do
@@ -453,65 +235,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     |> assign(:show_results, responses != [])
     |> assign(:personal_responses, Map.new(responses, &{&1.statement_id, &1}))
     |> assign(:stats, if(responses == [], do: nil, else: Reconsiderations.stats(reconsideration)))
-    |> assign(:council_lists, elem(YouCongress.Councils.ensure(author_id), 1).lists)
-    |> assign(:existing_delegate_ids, Delegations.delegate_ids_by_deleguee_id(author_id))
-  end
-
-  defp normalize_form_params(params, socket) do
-    extra_ids = Enum.map(socket.assigns.selected_extra_delegates, &to_string(&1.id))
-
-    %{
-      "answers" => params["answers"] || %{},
-      "council_list_id" => params["council_list_id"],
-      "delegate_ids" => Enum.uniq(List.wrap(params["delegate_ids"]) ++ extra_ids)
-    }
-  end
-
-  defp new_person_form(params \\ %{}) do
-    defaults = %{"x" => "", "wikipedia_url" => "", "name" => "", "bio" => ""}
-    to_form(Map.merge(defaults, params), as: :new_person)
-  end
-
-  defp validate_new_person(params) do
-    person =
-      Map.new(~w(x wikipedia_url name bio), fn field ->
-        {field, params |> Map.get(field, "") |> String.trim()}
-      end)
-
-    x = normalize_x_for_validation(person["x"])
-    wikipedia_url = person["wikipedia_url"]
-    name = person["name"]
-    bio = person["bio"]
-
-    cond do
-      person["x"] != "" and is_nil(x) ->
-        {:error, "Enter a valid X handle or profile URL."}
-
-      wikipedia_url != "" and not YouCongress.WikipediaUrl.valid?(wikipedia_url) ->
-        {:error, "Enter a valid HTTPS Wikipedia article URL."}
-
-      x || wikipedia_url != "" || (name != "" and bio != "") ->
-        {:ok, person}
-
-      true ->
-        {:error, "Provide an X profile, a Wikipedia article, or both name and bio."}
-    end
-  end
-
-  defp normalize_x_for_validation(""), do: nil
-
-  defp normalize_x_for_validation(value) do
-    username =
-      value
-      |> String.replace(~r{\Ahttps?://(?:www\.)?(?:x\.com|twitter\.com)/}i, "")
-      |> String.trim_leading("@")
-      |> String.trim_trailing("/")
-
-    if Regex.match?(~r/\A[A-Za-z0-9_]{1,15}\z/, username), do: username
-  end
-
-  defp new_people_payload(socket) do
-    Enum.map(socket.assigns.new_people, &Map.drop(&1, ["key"]))
   end
 
   defp changeset_error(changeset) do
@@ -521,65 +244,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     |> List.flatten()
     |> List.first()
     |> Kernel.||("Check the person's information and try again.")
-  end
-
-  defp searchable?(query), do: String.length(String.trim(query)) >= @minimum_query_length
-
-  defp parse_id(id) when is_integer(id), do: {:ok, id}
-
-  defp parse_id(id) when is_binary(id) do
-    case Integer.parse(id) do
-      {id, ""} -> {:ok, id}
-      _ -> :error
-    end
-  end
-
-  defp parse_id(_id), do: :error
-
-  defp creator_delegate_ids(socket) do
-    Enum.map(socket.assigns.reconsideration.delegates, & &1.author_id)
-  end
-
-  defp selected_extra_delegate_ids(socket) do
-    Enum.map(socket.assigns.selected_extra_delegates, & &1.id)
-  end
-
-  defp current_author_ids(%{assigns: %{current_user: nil}}), do: []
-  defp current_author_ids(socket), do: [socket.assigns.current_user.author_id]
-
-  defp select_extra_delegate(socket, delegate) do
-    ids =
-      socket.assigns.form_params["delegate_ids"]
-      |> List.wrap()
-      |> Kernel.++([to_string(delegate.id)])
-      |> Enum.uniq()
-
-    socket
-    |> update(:selected_extra_delegates, &(&1 ++ [delegate]))
-    |> update(:form_params, &Map.put(&1, "delegate_ids", ids))
-    |> assign(:delegate_query, "")
-    |> assign(:delegate_results, [])
-    |> assign(:delegate_selected_index, 0)
-    |> push_event("clear-autocomplete", %{id: "reconsider-delegate-search"})
-  end
-
-  defp update_delegate_selected_index(%{assigns: %{delegate_results: []}} = socket, _change),
-    do: assign(socket, :delegate_selected_index, 0)
-
-  defp update_delegate_selected_index(socket, change) do
-    next_index =
-      (socket.assigns.delegate_selected_index + change)
-      |> max(0)
-      |> min(length(socket.assigns.delegate_results) - 1)
-
-    assign(socket, :delegate_selected_index, next_index)
-  end
-
-  defp active_delegate_option_id(results, selected_index) do
-    case Enum.at(results, selected_index) do
-      nil -> nil
-      delegate -> "reconsider-delegate-result-#{delegate.id}"
-    end
   end
 
   defp complete?(params, reconsideration) do
@@ -608,14 +272,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     end
   end
 
-  defp available_delegates(reconsideration, nil), do: reconsideration.delegates
-
-  defp available_delegates(reconsideration, current_user) do
-    Enum.reject(reconsideration.delegates, &(&1.author_id == current_user.author_id))
-  end
-
-  defp already_delegating?(delegate_id, existing_ids), do: delegate_id in existing_ids
-
   defp changed?(%{before_answer: before_answer, after_answer: after_answer}),
     do: before_answer != after_answer
 
@@ -633,32 +289,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     do: "peer-checked:border-gray-600 peer-checked:bg-gray-100 peer-checked:text-gray-800"
 
   defp author_name(author), do: author.name || author.twitter_username || "YouCongress author"
-
-  defp author_username(%{username: username}) when is_binary(username), do: "@#{username}"
-
-  defp author_username(%{twitter_username: username}) when is_binary(username),
-    do: "@#{username}"
-
-  defp author_username(_author), do: nil
-
-  defp new_person_name(person) do
-    cond do
-      person["name"] != "" -> person["name"]
-      person["x"] != "" -> "@#{normalize_x_for_validation(person["x"])}"
-      person["wikipedia_url"] != "" -> wikipedia_title(person["wikipedia_url"])
-      true -> "New person"
-    end
-  end
-
-  defp wikipedia_title(url) do
-    case YouCongress.WikipediaUrl.parse(url) do
-      {:ok, %{title: title}} -> String.replace(title, "_", " ")
-      _ -> "Wikipedia profile"
-    end
-  end
-
-  defp plural(1, word), do: word
-  defp plural(_count, word), do: word <> "s"
 
   defp content_label(%{content_type: :video}), do: "video"
   defp content_label(_), do: "article"
@@ -701,7 +331,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       data-draft-key={"reconsider-draft:#{@reconsideration.id}"}
       data-completed={to_string(@completed)}
       data-draft-owner={if @current_user, do: to_string(@current_user.id), else: "guest"}
-      data-draft-consented={to_string(VotingConsent.accepted?(@current_user))}
       class="mx-auto max-w-3xl px-4 py-8 sm:px-6"
     >
       <section
@@ -916,46 +545,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </div>
           </div>
 
-          <div
-            :if={@stats.delegates != []}
-            id="delegation-results"
-            class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-          >
-            <h2 class="text-lg font-semibold text-gray-900">Delegations chosen</h2>
-            <p class="mt-1 text-sm text-gray-600">
-              How many participants chose each person through this Reconsider page.
-            </p>
-            <div class="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-200">
-              <div
-                :for={delegate <- @stats.delegates}
-                id={"delegate-result-#{delegate.author_id}"}
-                class="flex items-center gap-3 px-3 py-3"
-              >
-                <.link
-                  href={SEO.author_path(delegate.author)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex min-w-0 items-center gap-3 hover:text-indigo-600"
-                >
-                  <.profile_avatar
-                    name={delegate.author.name}
-                    image_url={delegate.author.profile_image_url}
-                    class="h-9 w-9 text-sm"
-                  />
-                  <span class="truncate font-medium">
-                    {author_name(delegate.author)}
-                    <span class="font-normal text-gray-500">
-                      ({delegate.author.quotes_count} {plural(delegate.author.quotes_count, "quote")})
-                    </span>
-                  </span>
-                </.link>
-                <span class="ml-auto text-sm text-gray-600">
-                  {delegate.count} {if delegate.count == 1, do: "participant", else: "participants"} ({delegate.percent}%)
-                </span>
-              </div>
-            </div>
-          </div>
-
           <.live_component
             :if={@completed && @reconsideration.group}
             module={YouCongressWeb.GroupLive.MembershipComponent}
@@ -974,10 +563,10 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               id="remove-reconsider-response"
               type="button"
               phx-click="remove-response"
-              data-confirm="Remove your response and delegations? Any opinions you posted with this response will also be deleted."
+              data-confirm="Remove your response and any linked delegations? Any opinions you posted with this response will also be deleted."
               class="text-sm font-semibold text-red-700 hover:text-red-600 hover:underline"
             >
-              Remove my response and delegations
+              Remove my response
             </button>
           </div>
         </section>
@@ -1129,7 +718,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 />
               </div>
               <p class="mt-3 text-xs text-gray-600">
-                We save your answers and delegate choices, which may reveal political opinions.
+                We save your answers, which may reveal political opinions.
                 <.link
                   href={~p"/privacy-policy"}
                   target="_blank"
@@ -1151,13 +740,13 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 Continue to save my response
               </.link>
               <p class="mt-3 text-xs text-gray-600">
-                Your draft answers and delegate choices stay in this browser tab until you consent
+                Your draft answers stay in this browser tab until you consent
                 to saving them.
               </p>
             </div>
 
             <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
-              Removing your response and delegations…
+              Removing your response…
             </p>
 
             <button
@@ -1175,370 +764,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               response at any time.
             </p>
           </section>
-
-          <fieldset
-            id="reconsider-delegates"
-            class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
-          >
-            <legend class="px-1 text-base font-semibold text-gray-900">
-              Who would you trust to represent you?
-            </legend>
-            <p class="mt-2 text-sm text-gray-600">
-              Optional. When you have not voted directly on an issue, the first council list with more
-              For than Against determines delegation. Your own votes always take priority. Your
-              selections also help identify the most trusted people.
-            </p>
-
-            <div
-              :if={available_delegates(@reconsideration, @current_user) != []}
-              id="suggested-delegates"
-              class="mt-4 space-y-3"
-            >
-              <div
-                :for={delegate <- available_delegates(@reconsideration, @current_user)}
-                class="flex items-center gap-3 rounded-lg border border-gray-200 p-3"
-              >
-                <input
-                  id={"suggested-delegate-#{delegate.author_id}"}
-                  type="checkbox"
-                  name="response[delegate_ids][]"
-                  value={delegate.author_id}
-                  phx-click={if VotingConsent.accepted?(@current_user), do: "toggle-delegate"}
-                  phx-value-id={delegate.author_id}
-                  checked={to_string(delegate.author_id) in @form_params["delegate_ids"]}
-                  class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
-                />
-                <label for={"suggested-delegate-#{delegate.author_id}"} class="cursor-pointer">
-                  <.profile_avatar
-                    name={delegate.author.name}
-                    image_url={delegate.author.profile_image_url}
-                    class="h-9 w-9 text-sm"
-                  />
-                </label>
-                <div class="min-w-0 flex-1">
-                  <div
-                    id={"suggested-delegate-name-row-#{delegate.author_id}"}
-                    class="flex min-w-0 items-baseline gap-1"
-                  >
-                    <label
-                      for={"suggested-delegate-#{delegate.author_id}"}
-                      class="min-w-0 cursor-pointer truncate font-medium text-gray-900 hover:text-indigo-600"
-                    >
-                      {author_name(delegate.author)}
-                    </label>
-                    <.link
-                      id={"delegate-quotes-#{delegate.author_id}"}
-                      href={SEO.author_path(delegate.author)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="shrink-0 text-sm text-gray-500 underline hover:text-indigo-600"
-                    >
-                      ({delegate.author.quotes_count} {plural(delegate.author.quotes_count, "quote")})
-                    </.link>
-                  </div>
-                  <p
-                    :if={delegate.author.bio}
-                    id={"suggested-delegate-bio-#{delegate.author_id}"}
-                    class="truncate text-xs text-gray-500"
-                  >
-                    {delegate.author.bio}
-                  </p>
-                </div>
-                <span
-                  :if={already_delegating?(delegate.author_id, @existing_delegate_ids)}
-                  class="shrink-0 text-xs font-medium text-green-700"
-                >
-                  Already a delegate
-                </span>
-              </div>
-            </div>
-
-            <div
-              :if={!VotingConsent.accepted?(@current_user)}
-              id="reconsider-draft-delegates"
-              phx-update="ignore"
-              hidden
-              class="mt-4 space-y-2"
-            >
-              <p class="text-sm font-semibold text-gray-700">People you added</p>
-              <ul data-draft-delegate-list class="space-y-2" aria-live="polite"></ul>
-              <template data-draft-delegate-row>
-                <li class="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-                  <span data-draft-delegate-label class="text-sm font-medium text-gray-900"></span>
-                  <button
-                    type="button"
-                    data-reconsider-remove-delegate
-                    class="text-xl leading-5 text-indigo-700 hover:text-indigo-900"
-                  >
-                    ×
-                  </button>
-                </li>
-              </template>
-            </div>
-
-            <div
-              :if={@selected_extra_delegates != []}
-              id="selected-extra-delegates"
-              class="mt-4 space-y-2"
-            >
-              <p class="text-sm font-semibold text-gray-700">People you added</p>
-              <div
-                :for={delegate <- @selected_extra_delegates}
-                id={"selected-extra-delegate-#{delegate.id}"}
-                class="flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3"
-              >
-                <input type="hidden" name="response[delegate_ids][]" value={delegate.id} />
-                <.profile_avatar
-                  name={delegate.name}
-                  image_url={delegate.profile_image_url}
-                  class="h-9 w-9 text-sm"
-                />
-                <div class="min-w-0 flex-1">
-                  <div
-                    id={"selected-delegate-name-row-#{delegate.id}"}
-                    class="flex min-w-0 items-baseline gap-1"
-                  >
-                    <.link
-                      href={SEO.author_path(delegate)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="min-w-0 truncate text-sm font-medium text-gray-900 hover:text-indigo-600"
-                    >
-                      {author_name(delegate)}
-                    </.link>
-                    <.link
-                      id={"selected-delegate-quotes-#{delegate.id}"}
-                      href={SEO.author_path(delegate)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="shrink-0 text-sm text-gray-500 underline hover:text-indigo-600"
-                    >
-                      ({delegate.quotes_count} {plural(delegate.quotes_count, "quote")})
-                    </.link>
-                  </div>
-                  <p
-                    :if={delegate.bio}
-                    id={"selected-delegate-bio-#{delegate.id}"}
-                    class="truncate text-xs text-gray-500"
-                  >
-                    {delegate.bio}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  phx-click="remove-extra-delegate"
-                  phx-value-id={delegate.id}
-                  data-reconsider-remove-delegate={delegate.id}
-                  aria-label={"Remove #{author_name(delegate)}"}
-                  class="text-xl leading-5 text-indigo-700 hover:text-indigo-900"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-
-            <div :if={@new_people != []} id="selected-new-people" class="mt-4 space-y-2">
-              <p class="text-sm font-semibold text-gray-700">New people you added</p>
-              <div
-                :for={person <- @new_people}
-                id={"selected-new-person-#{person["key"]}"}
-                class="flex items-start gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3"
-              >
-                <div class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium text-gray-900">
-                    {new_person_name(person)}
-                  </span>
-                  <span
-                    :if={person["bio"] != ""}
-                    class="mt-0.5 line-clamp-2 block text-xs text-gray-500"
-                  >
-                    {person["bio"]}
-                  </span>
-                  <span class="block text-xs text-indigo-700">
-                    {if @current_user,
-                      do: "Profile will be created when you save your response.",
-                      else: "Profile will be created after sign-in."}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  phx-click="remove-new-person"
-                  phx-value-key={person["key"]}
-                  aria-label={"Remove #{new_person_name(person)}"}
-                  class="text-xl leading-5 text-indigo-700 hover:text-indigo-900"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-
-            <div id="reconsider-delegate-picker" class="mt-5 space-y-2">
-              <label
-                for="reconsider-delegate-search"
-                class="block text-sm font-semibold text-gray-700"
-              >
-                Search anyone on YouCongress
-              </label>
-              <.dynamic_tag
-                tag_name={if VotingConsent.accepted?(@current_user), do: "div", else: "form"}
-                id="reconsider-delegate-search-container"
-                phx-submit={unless VotingConsent.accepted?(@current_user), do: "search-delegates"}
-                class="relative"
-              >
-                <input
-                  id="reconsider-delegate-search"
-                  name="delegate_search"
-                  type="search"
-                  value={@delegate_query}
-                  placeholder="Search by name, username, or bio…"
-                  autocomplete="off"
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-controls="reconsider-delegate-results"
-                  aria-expanded={to_string(@delegate_results != [])}
-                  aria-activedescendant={
-                    active_delegate_option_id(@delegate_results, @delegate_selected_index)
-                  }
-                  phx-change="search-delegates"
-                  phx-debounce="250"
-                  class="block w-full rounded-lg border-0 px-3 py-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm"
-                />
-
-                <div
-                  :if={@delegate_results != []}
-                  id="reconsider-delegate-results"
-                  role="listbox"
-                  class="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
-                >
-                  <button
-                    :for={{delegate, index} <- Enum.with_index(@delegate_results)}
-                    id={"reconsider-delegate-result-#{delegate.id}"}
-                    type="button"
-                    role="option"
-                    aria-selected={to_string(index == @delegate_selected_index)}
-                    phx-click={if VotingConsent.accepted?(@current_user), do: "add-delegate"}
-                    phx-value-id={delegate.id}
-                    data-reconsider-draft-delegate={
-                      unless VotingConsent.accepted?(@current_user),
-                        do: delegate.id
-                    }
-                    data-reconsider-draft-delegate-name={
-                      unless VotingConsent.accepted?(@current_user),
-                        do: author_name(delegate)
-                    }
-                    class={[
-                      "block w-full rounded-md px-3 py-2 text-left hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none",
-                      index == @delegate_selected_index && "bg-indigo-50"
-                    ]}
-                  >
-                    <span class="flex items-baseline gap-2">
-                      <span class="text-sm font-medium text-gray-900">{author_name(delegate)}</span>
-                      <span :if={author_username(delegate)} class="text-xs text-gray-500">
-                        {author_username(delegate)}
-                      </span>
-                    </span>
-                    <span :if={delegate.bio} class="mt-0.5 line-clamp-2 block text-xs text-gray-500">
-                      {delegate.bio}
-                    </span>
-                  </button>
-                </div>
-              </.dynamic_tag>
-              <p
-                :if={searchable?(@delegate_query) && @delegate_results == []}
-                id="no-reconsider-delegate-results"
-                class="text-xs text-gray-500"
-              >
-                No matching people found. You can add a new person below.
-              </p>
-            </div>
-
-            <div id="new-reconsider-person" class="mt-5 border-t border-gray-200 pt-4">
-              <button
-                type="button"
-                phx-click="toggle-new-person"
-                aria-expanded={to_string(@show_new_person_form)}
-                class="text-sm font-semibold text-indigo-700 hover:text-indigo-600"
-              >
-                {if @show_new_person_form,
-                  do: "Cancel adding a new person",
-                  else: "Can’t find someone? Add them"}
-              </button>
-
-              <div :if={@show_new_person_form} class="mt-4 space-y-3 rounded-lg bg-gray-50 p-4">
-                <p class="text-xs text-gray-600">
-                  Provide an X profile, a Wikipedia article, or both a name and bio.
-                </p>
-                <.input
-                  field={@new_person_form[:x]}
-                  type="text"
-                  label="X handle or profile URL"
-                  placeholder="@username or https://x.com/username"
-                  phx-change="new-person-change"
-                />
-                <.input
-                  field={@new_person_form[:wikipedia_url]}
-                  type="url"
-                  label="Wikipedia article URL"
-                  placeholder="https://en.wikipedia.org/wiki/..."
-                  phx-change="new-person-change"
-                />
-                <.input
-                  field={@new_person_form[:name]}
-                  type="text"
-                  label="Name"
-                  phx-change="new-person-change"
-                />
-                <.input
-                  field={@new_person_form[:bio]}
-                  type="text"
-                  label="One-line biography"
-                  phx-change="new-person-change"
-                />
-                <p :if={@new_person_error} id="new-person-error" class="text-sm text-red-700">
-                  {@new_person_error}
-                </p>
-                <button
-                  type="button"
-                  phx-click="add-new-person"
-                  class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
-                >
-                  Add this person
-                </button>
-              </div>
-              <p
-                :if={@new_person_error && !@show_new_person_form}
-                id="new-person-error"
-                class="mt-2 text-sm text-red-700"
-              >
-                {@new_person_error}
-              </p>
-            </div>
-
-            <div :if={@council_lists != []} id="delegate-council-list" class="mt-5">
-              <label>
-                Council list for these selections
-                <select
-                  name="response[council_list_id]"
-                  phx-change="select-council-list"
-                  class="block rounded border-gray-300"
-                >
-                  <option
-                    :for={list <- @council_lists}
-                    value={list.id}
-                    selected={
-                      to_string(list.id) == @form_params["council_list_id"] or
-                        (is_nil(@form_params["council_list_id"]) and list.fallback)
-                    }
-                  >
-                    {list.name}{if list.fallback, do: " (final fallback)"}
-                  </option>
-                </select>
-              </label>
-              <.link href={~p"/council"} class="text-sm text-indigo-700">
-                Build or compare your council
-              </.link>
-            </div>
-          </fieldset>
 
           <div
             id="reconsider-progress"

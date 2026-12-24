@@ -33,25 +33,7 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
 
 test('a guest Reconsider draft saves after email signup and voting consent', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
-  const search = page.getByRole('combobox', { name: 'Search anyone on YouCongress' });
-  const member = page.getByRole('option', { name: /E2E Member/ });
-  const draft = page.locator('#reconsider-draft-delegates');
-  await search.pressSequentially('E2E Member');
-  await member.click();
-  await expect(draft).toContainText('E2E Member');
-  const consent = page.getByRole('dialog', { name: 'Enable voting' });
-  await expect(consent).toHaveCount(0);
-
-  await page.reload();
-  await expect(draft).toContainText('E2E Member');
-  await draft.getByRole('button', { name: 'Remove E2E Member' }).click();
-  await expect(draft).toBeHidden();
-  await search.fill('E2E Member');
-  await expect(member).toBeVisible();
-  await search.press('Enter');
-  await expect(draft).toContainText('E2E Member');
-  await expect(consent).toHaveCount(0);
-
+  await expect(page.locator('#reconsider-delegates')).toHaveCount(0);
   const statement = page.locator(`#statement-${seed.statement.id}`);
   const comment = `My signup comment ${randomUUID()}`;
   await statement.locator('input[name$="[before]"][value=against]').locator('..').click();
@@ -63,7 +45,7 @@ test('a guest Reconsider draft saves after email signup and voting consent', asy
   await expect(page).toHaveURL(seed.reconsiderPath);
   await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Now: For');
-  await expect(page.locator('#delegation-results')).toContainText('E2E Member');
+  await expect(page.locator('#delegation-results')).toHaveCount(0);
   await expect(page.locator('#reconsider-public-opinions li').filter({ hasText: comment })).toContainText('For');
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
 });
@@ -115,12 +97,12 @@ test('Reconsider publishes an optional after-vote comment and deletes it with th
   await expect(page.locator('#reconsider-form')).toBeVisible();
   await expect(response).toHaveCount(0);
   await expect(page.locator('#reconsider-form input[type=radio]:checked')).toHaveCount(0);
-  await expect(page.getByText('Your response and delegations have been removed.')).toBeVisible();
+  await expect(page.getByText('Your response has been removed.')).toBeVisible();
   await live(page, seed.statement.path);
   await expect(page.getByText(comment, { exact: true })).toHaveCount(0);
 });
 
-test('creates a Reconsider page with a searchable statement and suggested delegate', async ({ page, seed }) => {
+test('creates a Reconsider page with a searchable statement', async ({ page, seed }) => {
   await logIn(page, seed, seed.creatorEmail, '/reconsider/new');
   await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   // The generated URL used to end in a hyphen when cut at character 70.
@@ -135,8 +117,6 @@ test('creates a Reconsider page with a searchable statement and suggested delega
   await page.locator('#statement-search').fill('plant more trees');
   await page.locator(`#statement-result-${seed.statement.id}`).click();
   await expect(page.locator('#selected-statements')).toContainText(seed.statement.title);
-  await page.locator('#delegate-search').fill(seed.person.name);
-  await page.locator(`#delegate-result-${seed.person.id}`).click();
   await page.getByRole('button', { name: 'Create Reconsider page' }).click();
   await expect(page.getByText('should be at most 400 character(s)')).toBeVisible();
   await expect(description).toHaveValue('a'.repeat(401));
@@ -154,7 +134,7 @@ test('creates a Reconsider page with a searchable statement and suggested delega
     const visitor = await guest.newPage();
     await visitor.goto(url);
     await expect(visitor.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await expect(visitor.locator('#suggested-delegates')).toContainText(seed.person.name);
+    await expect(visitor.locator('#suggested-delegates')).toHaveCount(0);
     await expect(visitor.locator('#reconsider-share-banner')).toHaveCount(0);
   } finally {
     await guest.close();

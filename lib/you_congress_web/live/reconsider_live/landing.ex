@@ -69,8 +69,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
             </span>
             <h3 class="mt-4 text-lg font-semibold text-gray-900">Choose what to reconsider</h3>
             <p class="mt-2 text-sm leading-6 text-gray-600">
-              Add your article or video, select up to three YouCongress statements, and optionally
-              include people featured in the content.
+              Add your article or video and select up to three YouCongress statements.
             </p>
           </article>
 
@@ -80,8 +79,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
             </span>
             <h3 class="mt-4 text-lg font-semibold text-gray-900">Invite one quick response</h3>
             <p class="mt-2 text-sm leading-6 text-gray-600">
-              Your audience records its before and now positions in one form. Participants may also
-              delegate their future votes to people they trust.
+              Your audience records its before and now positions in one form.
             </p>
           </article>
 
@@ -91,8 +89,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
             </span>
             <h3 class="mt-4 text-lg font-semibold text-gray-900">See the shared result</h3>
             <p class="mt-2 text-sm leading-6 text-gray-600">
-              See how many people changed their minds, every before-to-now combination, and which
-              featured people participants chose as delegates.
+              See how many people changed their minds and compare every before-to-now combination.
             </p>
           </article>
         </div>
@@ -100,8 +97,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
         <div class="mt-6 rounded-xl border border-indigo-100 bg-indigo-50 p-5 text-center">
           <h3 class="font-semibold text-gray-900">Connected to the rest of YouCongress</h3>
           <p class="mx-auto mt-2 max-w-3xl text-sm leading-6 text-gray-600">
-            Each participant’s “now” positions become their regular YouCongress votes. Anyone they
-            select is added to their global delegation list, while the before-and-after record
+            Each participant’s “now” positions become their regular YouCongress votes. The before-and-after record
             stays attached to this Reconsider page.
           </p>
         </div>
@@ -171,37 +167,6 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
                 </div>
               </div>
 
-              <div class="rounded-xl border border-gray-200 p-4">
-                <p class="font-semibold text-gray-900">Who would you trust to represent you?</p>
-                <p class="mt-1 text-xs text-gray-500">Optional global delegation</p>
-                <div class="mt-3 space-y-2">
-                  <div
-                    id="example-delegate-ai-safety-expert"
-                    class="flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3"
-                  >
-                    <span class="flex h-5 w-5 items-center justify-center rounded border border-indigo-600 bg-indigo-600 text-xs font-bold text-white">
-                      ✓
-                    </span>
-                    <span>
-                      <span class="block text-sm font-medium text-gray-900">Dr. Maya Chen</span>
-                      <span class="block text-xs text-gray-600">
-                        AI safety expert featured in the video
-                      </span>
-                    </span>
-                  </div>
-                  <div
-                    id="example-delegate-policy-researcher"
-                    class="flex items-center gap-3 rounded-lg border border-gray-200 p-3"
-                  >
-                    <span class="h-5 w-5 rounded border border-gray-300 bg-white"></span>
-                    <span>
-                      <span class="block text-sm font-medium text-gray-900">Alex Rivera</span>
-                      <span class="block text-xs text-gray-500">AI governance researcher</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
               <div class="rounded-lg bg-indigo-600 px-5 py-3 text-center font-semibold text-white">
                 Save my response
               </div>
@@ -254,20 +219,6 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
                   </div>
                   <div class="h-2 overflow-hidden rounded-full bg-gray-100">
                     <div class="h-full w-3/4 rounded-full bg-indigo-600"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="rounded-lg border border-gray-200 p-4">
-                <p class="text-sm font-semibold text-gray-900">Delegations chosen</p>
-                <div class="mt-2 divide-y divide-gray-100 text-sm">
-                  <div class="flex items-center gap-3 py-2">
-                    <span class="font-medium">Dr. Maya Chen</span>
-                    <span class="ml-auto text-gray-600">14 participants (23%)</span>
-                  </div>
-                  <div class="flex items-center gap-3 py-2">
-                    <span class="font-medium">Alex Rivera</span>
-                    <span class="ml-auto text-gray-600">9 participants (15%)</span>
                   </div>
                 </div>
               </div>

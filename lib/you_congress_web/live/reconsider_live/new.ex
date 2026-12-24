@@ -1,7 +1,6 @@
 defmodule YouCongressWeb.ReconsiderLive.New do
   use YouCongressWeb, :live_view
 
-  alias YouCongress.Authors
   alias YouCongress.Reconsiderations
   alias YouCongress.Reconsiderations.Reconsideration
   alias YouCongress.Statements
@@ -57,11 +56,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
      |> assign(:selected_statements, [])
      |> assign(:statement_query, "")
      |> assign(:statement_results, [])
-     |> assign(:statement_selected_index, 0)
-     |> assign(:selected_delegates, [])
-     |> assign(:delegate_query, "")
-     |> assign(:delegate_results, [])
-     |> assign(:delegate_selected_index, 0)}
+     |> assign(:statement_selected_index, 0)}
   end
 
   @impl true
@@ -142,82 +137,6 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     end
   end
 
-  def handle_event("search-delegates", %{"delegate_search" => query}, socket) do
-    results =
-      if searchable?(query) do
-        excluded_ids = [socket.assigns.current_user.author_id | selected_delegate_ids(socket)]
-
-        Authors.list_authors(
-          search: String.trim(query),
-          order_by_search_relevance: query,
-          limit: @search_limit
-        )
-        |> Enum.reject(&(&1.id in excluded_ids))
-      else
-        []
-      end
-
-    {:noreply,
-     socket
-     |> assign(:delegate_query, query)
-     |> assign(:delegate_results, results)
-     |> assign(:delegate_selected_index, 0)}
-  end
-
-  def handle_event("add-delegate", %{"id" => id}, socket) do
-    with {:ok, id} <- parse_id(id),
-         delegate when not is_nil(delegate) <-
-           Enum.find(socket.assigns.delegate_results, &(&1.id == id)) do
-      {:noreply, select_delegate(socket, delegate)}
-    else
-      _ -> {:noreply, socket}
-    end
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "ArrowDown"}, socket) do
-    {:noreply,
-     update_selected_index(
-       socket,
-       :delegate_selected_index,
-       socket.assigns.delegate_results,
-       1
-     )}
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "ArrowUp"}, socket) do
-    {:noreply,
-     update_selected_index(
-       socket,
-       :delegate_selected_index,
-       socket.assigns.delegate_results,
-       -1
-     )}
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "Enter"}, socket) do
-    case active_result(socket.assigns.delegate_results, socket.assigns.delegate_selected_index) do
-      nil -> {:noreply, socket}
-      delegate -> {:noreply, select_delegate(socket, delegate)}
-    end
-  end
-
-  def handle_event("delegate-keydown", %{"key" => "Escape"}, socket) do
-    {:noreply, assign(socket, :delegate_results, [])}
-  end
-
-  def handle_event("delegate-keydown", _params, socket), do: {:noreply, socket}
-
-  def handle_event("remove-delegate", %{"id" => id}, socket) do
-    case parse_id(id) do
-      {:ok, id} ->
-        {:noreply,
-         update(socket, :selected_delegates, &Enum.reject(&1, fn item -> item.id == id end))}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
-
   def handle_event("change-text", %{"reconsideration" => params}, socket) do
     form = socket.assigns.form
     changes = Map.take(params, ~w(title description))
@@ -233,7 +152,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     params =
       params
       |> Map.put("statement_refs", selected_statement_refs(socket))
-      |> Map.put("delegate_refs", selected_delegate_refs(socket))
+      |> Map.put("delegate_refs", "")
 
     case Reconsiderations.create_from_refs(socket.assigns.current_user, params) do
       {:ok, reconsideration} ->
@@ -272,7 +191,7 @@ defmodule YouCongressWeb.ReconsiderLive.New do
         "We couldn't find your creator account. Please sign in again."
 
       not match?(%Reconsideration{}, changeset.data) ->
-        "Please check the selected statements and people."
+        "Please check the selected statements."
 
       true ->
         nil
@@ -302,15 +221,6 @@ defmodule YouCongressWeb.ReconsiderLive.New do
     |> push_event("clear-autocomplete", %{id: "statement-search"})
   end
 
-  defp select_delegate(socket, delegate) do
-    socket
-    |> update(:selected_delegates, &(&1 ++ [delegate]))
-    |> assign(:delegate_query, "")
-    |> assign(:delegate_results, [])
-    |> assign(:delegate_selected_index, 0)
-    |> push_event("clear-autocomplete", %{id: "delegate-search"})
-  end
-
   defp update_selected_index(socket, key, [], _change), do: assign(socket, key, 0)
 
   defp update_selected_index(socket, key, results, change) do
@@ -331,22 +241,6 @@ defmodule YouCongressWeb.ReconsiderLive.New do
   defp selected_statement_refs(socket) do
     Enum.map_join(socket.assigns.selected_statements, "\n", &to_string(&1.id))
   end
-
-  defp selected_delegate_refs(socket) do
-    Enum.map_join(socket.assigns.selected_delegates, "\n", &to_string(&1.id))
-  end
-
-  defp selected_delegate_ids(socket), do: Enum.map(socket.assigns.selected_delegates, & &1.id)
-
-  defp author_name(author),
-    do: author.name || author.username || author.twitter_username || "YouCongress author"
-
-  defp author_username(%{username: username}) when is_binary(username), do: "@#{username}"
-
-  defp author_username(%{twitter_username: username}) when is_binary(username),
-    do: "@#{username}"
-
-  defp author_username(_author), do: nil
 
   attr :field, Phoenix.HTML.FormField, required: true
   attr :type, :string, required: true
@@ -532,100 +426,6 @@ defmodule YouCongressWeb.ReconsiderLive.New do
           </p>
           <p class="text-xs text-gray-500">
             Type at least two characters, then select a statement. You can add up to three.
-          </p>
-        </div>
-
-        <div id="delegate-picker" class="space-y-3">
-          <label for="delegate-search" class="block text-sm font-semibold leading-6 text-zinc-800">
-            People from the article/video viewers may delegate to (optional)
-          </label>
-
-          <div :if={@selected_delegates != []} id="selected-delegates" class="flex flex-wrap gap-2">
-            <div
-              :for={delegate <- @selected_delegates}
-              id={"selected-delegate-#{delegate.id}"}
-              class="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-gray-900"
-            >
-              <span>{author_name(delegate)}</span>
-              <span :if={author_username(delegate)} class="text-gray-500">
-                {author_username(delegate)}
-              </span>
-              <button
-                type="button"
-                phx-click="remove-delegate"
-                phx-value-id={delegate.id}
-                aria-label={"Remove #{author_name(delegate)}"}
-                class="text-lg leading-4 text-indigo-700 hover:text-indigo-900"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-
-          <div class="relative">
-            <input
-              id="delegate-search"
-              name="delegate_search"
-              type="search"
-              value={@delegate_query}
-              placeholder="Search by name, username, or bio…"
-              autocomplete="off"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-controls="delegate-results"
-              aria-expanded={to_string(@delegate_results != [])}
-              aria-activedescendant={
-                active_option_id(
-                  "delegate-result",
-                  @delegate_results,
-                  @delegate_selected_index
-                )
-              }
-              phx-change="search-delegates"
-              phx-keydown="delegate-keydown"
-              phx-debounce="250"
-              onkeydown="if(['ArrowDown','ArrowUp','Enter','Escape'].includes(event.key)) event.preventDefault()"
-              class="block w-full rounded-lg border-0 px-3 py-2 text-zinc-900 shadow-sm ring-1 ring-inset ring-zinc-300 placeholder:text-zinc-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-            />
-
-            <div
-              :if={@delegate_results != []}
-              id="delegate-results"
-              role="listbox"
-              class="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
-            >
-              <button
-                :for={{delegate, index} <- Enum.with_index(@delegate_results)}
-                id={"delegate-result-#{delegate.id}"}
-                type="button"
-                role="option"
-                aria-selected={to_string(index == @delegate_selected_index)}
-                phx-click="add-delegate"
-                phx-value-id={delegate.id}
-                class={[
-                  "block w-full rounded-md px-3 py-2 text-left hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none",
-                  index == @delegate_selected_index && "bg-indigo-50"
-                ]}
-              >
-                <span class="flex items-baseline gap-2">
-                  <span class="text-sm font-medium text-gray-900">{author_name(delegate)}</span>
-                  <span :if={author_username(delegate)} class="text-xs text-gray-500">
-                    {author_username(delegate)}
-                  </span>
-                </span>
-                <span :if={delegate.bio} class="mt-0.5 line-clamp-2 block text-xs text-gray-500">
-                  {delegate.bio}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <p
-            :if={searchable?(@delegate_query) && @delegate_results == []}
-            id="no-delegate-results"
-            class="text-xs text-gray-500"
-          >
-            No matching people found.
           </p>
         </div>
 

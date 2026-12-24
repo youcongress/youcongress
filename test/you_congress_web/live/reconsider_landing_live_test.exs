@@ -32,14 +32,6 @@ defmodule YouCongressWeb.ReconsiderLandingLiveTest do
              "Frontier AI systems should pass independent safety evaluations before public release."
            )
 
-    assert has_element?(view, "#example-delegate-ai-safety-expert", "Dr. Maya Chen")
-
-    assert has_element?(
-             view,
-             "#example-delegate-policy-researcher",
-             "Alex Rivera"
-           )
-
     assert has_element?(
              view,
              "#reconsider-results-example",
@@ -51,8 +43,6 @@ defmodule YouCongressWeb.ReconsiderLandingLiveTest do
     # Content Security Policy can keep style-src free of 'unsafe-inline'.
     assert has_element?(view, "#example-change-bar div.w-3\\/4")
 
-    assert has_element?(view, "#reconsider-results-example", "14 participants (23%)")
-    assert has_element?(view, "#reconsider-results-example", "9 participants (15%)")
     assert has_element?(view, "#reconsider-results-example div.text-4xl", "75%")
     refute has_element?(view, "#reconsider-results-example p.text-4xl", "75%")
 

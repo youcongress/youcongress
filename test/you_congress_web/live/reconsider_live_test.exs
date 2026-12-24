@@ -11,7 +11,6 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
   alias YouCongress.Opinions.Opinion
   alias YouCongress.Reconsiderations
   alias YouCongress.Repo
-  alias YouCongressWeb.SEO
 
   setup do
     creator = creator_fixture()
@@ -57,9 +56,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     refute has_element?(view, "#reconsider-form[phx-submit]")
     refute has_element?(view, "fieldset[id^=statement-][disabled]")
     refute has_element?(view, "#reconsider-form input[type=radio][phx-click]")
-    refute has_element?(view, "#reconsider-delegates[disabled]")
-    refute has_element?(view, "#suggested-delegates input[phx-click]")
-    assert has_element?(view, "#suggested-delegate-#{context.delegate.id}")
+    refute has_element?(view, "#reconsider-delegates")
     assert has_element?(view, "#reconsider-page[phx-hook=ReconsiderDraft]")
     assert has_element?(view, "#reconsider-auth a[href='/privacy-policy']")
 
@@ -90,9 +87,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     refute has_element?(view, "#reconsider-enable-voting")
     refute has_element?(view, "fieldset[id^=statement-][disabled]")
     refute has_element?(view, "#reconsider-form input[type=radio][phx-click]")
-    refute has_element?(view, "#reconsider-delegates[disabled]")
-    refute has_element?(view, "#suggested-delegates input[phx-click]")
-    assert has_element?(view, "#suggested-delegate-#{context.delegate.id}")
+    refute has_element?(view, "#reconsider-delegates")
     refute has_element?(view, "#reconsider-form[phx-submit]")
     assert has_element?(view, "#reconsider-consent-link")
 
@@ -104,238 +99,6 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     assert has_element?(view, "#voting-consent-modal")
     refute has_element?(view, "#reconsider-form input[type=radio][checked]")
-
-    render_click(view, "toggle-delegate", %{"id" => to_string(context.delegate.id)})
-    refute has_element?(view, "#suggested-delegates input[checked]")
-    refute YouCongress.Delegations.delegating?(participant.author_id, context.delegate.id)
-  end
-
-  test "delegate names and pictures select them while quote counts link to their profiles",
-       %{
-         conn: conn
-       } = context do
-    for number <- 1..2 do
-      Repo.insert!(%Opinion{
-        author_id: context.delegate.id,
-        content: "Sourced quote #{number}",
-        source_url: "https://example.com/quotes/#{number}",
-        twin: false
-      })
-    end
-
-    # AI-generated sourced opinions are not real quotes and should not be counted.
-    Repo.insert!(%Opinion{
-      author_id: context.delegate.id,
-      content: "Generated opinion",
-      source_url: "https://example.com/generated",
-      twin: true
-    })
-
-    {:ok, view, _html} = live(log_in_user(conn, user_fixture()), reconsideration_path(context))
-
-    checkbox_id = "suggested-delegate-#{context.delegate.id}"
-
-    assert has_element?(
-             view,
-             "#suggested-delegates label[for='#{checkbox_id}']",
-             "Featured guest"
-           )
-
-    assert has_element?(
-             view,
-             "#suggested-delegate-name-row-#{context.delegate.id} > #delegate-quotes-#{context.delegate.id}[href='#{SEO.author_path(context.delegate)}'][target='_blank'][rel='noopener noreferrer'].underline",
-             "(2 quotes)"
-           )
-
-    assert has_element?(
-             view,
-             "#suggested-delegate-bio-#{context.delegate.id}",
-             "Explains better ways to design city streets"
-           )
-
-    view |> element("##{checkbox_id}") |> render_click()
-    assert has_element?(view, "##{checkbox_id}[checked]")
-  end
-
-  test "participants can search and select any existing YouCongress author",
-       %{
-         conn: conn
-       } = context do
-    participant = user_fixture()
-
-    searchable_author =
-      author_fixture(%{
-        name: "Independent trust expert",
-        username: "trust_expert",
-        bio: "Researches community decision making"
-      })
-
-    for number <- 1..7 do
-      Repo.insert!(%Opinion{
-        author_id: searchable_author.id,
-        content: "Independent sourced quote #{number}",
-        source_url: "https://example.com/independent-quotes/#{number}",
-        twin: false
-      })
-    end
-
-    conn = log_in_user(conn, participant)
-    {:ok, view, _html} = live(conn, reconsideration_path(context))
-
-    before_selector =
-      "input[name='response[answers][#{context.statement.id}][before]'][value='against']"
-
-    view |> element(before_selector) |> render_click()
-
-    view
-    |> element("#reconsider-delegate-search")
-    |> render_change(%{"delegate_search" => "Independent trust"})
-
-    assert has_element?(
-             view,
-             "#reconsider-delegate-result-#{searchable_author.id}",
-             "Independent trust expert"
-           )
-
-    assert has_element?(view, before_selector <> "[checked]")
-
-    view
-    |> element("#reconsider-delegate-result-#{searchable_author.id}")
-    |> render_click()
-
-    assert has_element?(view, "#selected-extra-delegate-#{searchable_author.id}")
-
-    assert has_element?(
-             view,
-             "#selected-delegate-name-row-#{searchable_author.id} > #selected-delegate-quotes-#{searchable_author.id}[href='#{SEO.author_path(searchable_author)}'].underline",
-             "(7 quotes)"
-           )
-
-    assert has_element?(
-             view,
-             "#selected-delegate-bio-#{searchable_author.id}",
-             "Researches community decision making"
-           )
-
-    refute has_element?(view, "#selected-extra-delegate-#{searchable_author.id}", "@trust_expert")
-
-    refute has_element?(view, "#reconsider-delegate-results")
-
-    view
-    |> element("#selected-extra-delegate-#{searchable_author.id} button")
-    |> render_click()
-
-    refute has_element?(view, "#selected-extra-delegate-#{searchable_author.id}")
-    assert has_element?(view, before_selector <> "[checked]")
-
-    view
-    |> element("#reconsider-delegate-search")
-    |> render_change(%{"delegate_search" => "Independent trust"})
-
-    view
-    |> element("#reconsider-delegate-result-#{searchable_author.id}")
-    |> render_click()
-
-    render_submit(view, "submit", %{
-      "response" => %{
-        "answers" => %{
-          to_string(context.statement.id) => %{"before" => "against", "after" => "for"}
-        },
-        "delegate_ids" => [to_string(searchable_author.id)]
-      }
-    })
-
-    assert has_element?(view, "#delegate-result-#{searchable_author.id}", "1 participant")
-  end
-
-  test "the trust picker is available without creator-suggested people",
-       %{conn: conn} = context do
-    {:ok, reconsideration} =
-      Reconsiderations.create_reconsideration(
-        context.creator,
-        %{
-          "title" => "Trust anyone",
-          "content_url" => "https://example.com/anyone",
-          "content_type" => "article"
-        },
-        [context.statement.id],
-        []
-      )
-
-    {:ok, view, _html} =
-      live(conn, "/@#{context.creator.author.username}/r/#{reconsideration.slug}")
-
-    assert has_element?(view, "#reconsider-delegates", "Who would you trust to represent you?")
-    assert has_element?(view, "#reconsider-delegate-search")
-    assert has_element?(view, "#new-reconsider-person", "Can’t find someone? Add them")
-  end
-
-  test "a guest cannot stage a new person before authentication and consent",
-       %{
-         conn: conn
-       } = context do
-    name = "Guest staged expert #{System.unique_integer([:positive])}"
-    {:ok, view, _html} = live(conn, reconsideration_path(context))
-
-    view
-    |> element("#new-reconsider-person button")
-    |> render_click()
-
-    assert has_element?(view, "#voting-consent-modal")
-
-    render_change(view, "new-person-change", %{
-      "new_person" => %{"name" => name, "bio" => "Knows the issue well."}
-    })
-
-    render_click(view, "add-new-person")
-
-    refute has_element?(view, "#selected-new-people", name)
-    assert Authors.get_author_by(name: name) == nil
-
-    render_submit(view, "submit", %{
-      "response" => %{
-        "answers" => %{
-          to_string(context.statement.id) => %{"before" => "against", "after" => "for"}
-        }
-      }
-    })
-
-    assert has_element?(view, "#voting-consent-modal", "No vote has been recorded.")
-    assert Authors.get_author_by(name: name) == nil
-  end
-
-  test "an authenticated participant creates a staged person with the response",
-       %{
-         conn: conn
-       } = context do
-    participant = user_fixture()
-    name = "Authenticated expert #{System.unique_integer([:positive])}"
-    conn = log_in_user(conn, participant)
-    {:ok, view, _html} = live(conn, reconsideration_path(context))
-
-    view
-    |> element("#new-reconsider-person button")
-    |> render_click()
-
-    render_change(view, "new-person-change", %{
-      "new_person" => %{"name" => name, "bio" => "A trusted specialist."}
-    })
-
-    view
-    |> element("#new-reconsider-person button", "Add this person")
-    |> render_click()
-
-    render_submit(view, "submit", %{
-      "response" => %{
-        "answers" => %{
-          to_string(context.statement.id) => %{"before" => "against", "after" => "for"}
-        }
-      }
-    })
-
-    author = Authors.get_author_by(name: name)
-    assert author
-    assert has_element?(view, "#delegate-result-#{author.id}", "1 participant")
   end
 
   test "a visitor is directed to sign up before creating a Reconsider page", %{conn: conn} do
@@ -587,30 +350,16 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     participant = user_fixture()
     conn = log_in_user(conn, participant)
-    {:ok, view, html} = live(conn, reconsideration_path(context))
+    {:ok, view, _html} = live(conn, reconsideration_path(context))
 
     assert has_element?(view, "#statement-#{context.statement.id} legend", "(134 opinions)")
-
-    assert has_element?(
-             view,
-             "#reconsider-delegates #delegate-council-list select[name='response[council_list_id]']"
-           )
-
-    assert has_element?(
-             view,
-             "#reconsider-delegates",
-             "Your selections also help identify the most trusted people."
-           )
-
-    refute html =~ "These are global delegations."
-    refute html =~ "Saving includes your nominations in rankings."
 
     params = %{
       "response" => %{
         "answers" => %{
           to_string(context.statement.id) => %{"before" => "for", "after" => "for"}
         },
-        "delegate_ids" => []
+        "delegate_ids" => [context.delegate.id]
       }
     }
 
@@ -644,26 +393,14 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     assert has_element?(view, "#your-response-#{context.statement.id}", "Your response")
     assert has_element?(view, "#your-response-#{context.statement.id}", "Unchanged")
-    assert has_element?(view, "#delegation-results", "Delegations chosen")
-
-    assert has_element?(
-             view,
-             "#delegate-result-#{context.delegate.id}",
-             "Featured guest (0 quotes) 1 participant (50%)"
-           )
-
-    assert has_element?(
-             view,
-             "#delegate-result-#{context.delegate.id} a[href='#{SEO.author_path(context.delegate)}'][target='_blank'][rel='noopener noreferrer']",
-             "Featured guest (0 quotes)"
-           )
-
+    refute has_element?(view, "#delegation-results")
+    refute YouCongress.Delegations.delegating?(participant.author_id, context.delegate.id)
     assert html =~ "self-reported result"
 
     assert has_element?(
              view,
              "#remove-reconsider-response",
-             "Remove my response and delegations"
+             "Remove my response"
            )
 
     html =
@@ -671,7 +408,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
       |> element("#remove-reconsider-response")
       |> render_click()
 
-    assert html =~ "Removing your response and delegations"
+    assert html =~ "Removing your response"
     assert html =~ ~s(id="reconsider-form")
     refute html =~ ~s(id="reconsider-results")
 
@@ -954,18 +691,11 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert_redirect(view, "/@#{context.creator.author.username}/r/#{String.duplicate("b", 70)}")
   end
 
-  test "statements and delegates can be searched, selected, and removed",
+  test "statements can be searched, selected, and removed",
        %{
          conn: conn
        } = context do
     second_statement = statement_fixture(%{title: "Nuclear power should be expanded rapidly"})
-
-    delegate =
-      author_fixture(%{
-        name: "Ada Energy",
-        username: "ada_energy",
-        bio: "Writes about advanced reactors and clean grids"
-      })
 
     conn = log_in_user(conn, context.creator)
     {:ok, view, _html} = live(conn, ~p"/reconsider/new")
@@ -982,24 +712,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     refute has_element?(view, "#selected-statement-#{context.statement.id}")
 
-    view
-    |> element("#delegate-search")
-    |> render_change(%{"delegate_search" => "advanced reactors"})
-
-    assert has_element?(view, "#delegate-result-#{delegate.id}")
-
-    view
-    |> element("#delegate-result-#{delegate.id}")
-    |> render_click()
-
-    assert has_element?(view, "#selected-delegate-#{delegate.id}")
-    assert render(view) =~ "@ada_energy"
-
-    view
-    |> element("#selected-delegate-#{delegate.id} button")
-    |> render_click()
-
-    refute has_element?(view, "#selected-delegate-#{delegate.id}")
+    refute has_element?(view, "#delegate-search")
   end
 
   test "the statement picker stops at three selections", %{conn: conn} = context do
@@ -1039,65 +752,6 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert_push_event(view, "clear-autocomplete", %{id: "statement-search"})
     assert has_element?(view, "#selected-statement-#{context.statement.id}")
     refute has_element?(view, "#statement-results")
-  end
-
-  test "delegate autocomplete ranks direct name matches first", %{conn: conn} = context do
-    _ada =
-      author_fixture(%{
-        name: "Ada Colau",
-        username: "ada_colau",
-        bio: "Former mayor of Barcelona"
-      })
-
-    elon =
-      author_fixture(%{
-        name: "Elon Musk",
-        username: "elon_musk",
-        bio: "Technology entrepreneur"
-      })
-
-    conn = log_in_user(conn, context.creator)
-    {:ok, view, html} = live(conn, ~p"/reconsider/new")
-
-    assert html =~ "People from the article/video viewers may delegate to (optional)"
-
-    view
-    |> element("#delegate-search")
-    |> render_change(%{"delegate_search" => "elon"})
-
-    assert has_element?(view, "#delegate-results button:first-child", "Elon Musk")
-    assert has_element?(view, "#delegate-result-#{elon.id}")
-
-    assert has_element?(
-             view,
-             "#delegate-search[aria-activedescendant='delegate-result-#{elon.id}']"
-           )
-
-    view
-    |> element("#delegate-search")
-    |> render_keydown(%{"key" => "ArrowDown"})
-
-    refute has_element?(
-             view,
-             "#delegate-search[aria-activedescendant='delegate-result-#{elon.id}']"
-           )
-
-    view
-    |> element("#delegate-search")
-    |> render_keydown(%{"key" => "ArrowUp"})
-
-    assert has_element?(
-             view,
-             "#delegate-search[aria-activedescendant='delegate-result-#{elon.id}']"
-           )
-
-    view
-    |> element("#delegate-search")
-    |> render_keydown(%{"key" => "Enter"})
-
-    assert_push_event(view, "clear-autocomplete", %{id: "delegate-search"})
-    assert has_element?(view, "#selected-delegate-#{elon.id}")
-    refute has_element?(view, "#delegate-results")
   end
 
   test "the legacy URL redirects permanently to the creator URL", %{conn: conn} = context do
@@ -1143,7 +797,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
              if has_element?(
                   view,
                   "#flash-info",
-                  "Your response and delegations have been removed."
+                  "Your response has been removed."
                 ) do
                true
              else
