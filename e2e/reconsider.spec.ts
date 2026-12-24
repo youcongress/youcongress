@@ -3,8 +3,12 @@ import { test, expect, live, logIn, newVoter, completeEmailSignup } from './supp
 
 test('guest drafts remain local and cannot submit a Reconsider response', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
+  const progress = page.locator('#reconsider-progress');
+  await expect(progress).toBeHidden();
   const before = page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`);
   await before.locator('..').click();
+  await expect(progress).toContainText('0 of 1 answered');
+  await expect(progress.getByRole('button')).toBeHidden();
   const comment = page.locator(`#reconsider-comment-${seed.statement.id}`);
   await expect(comment).toBeHidden();
   await page.locator(`input[name="response[answers][${seed.statement.id}][after]"][value=for]`).locator('..').click();
@@ -14,6 +18,9 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await expect(before).toBeChecked();
   await expect(comment).toBeVisible();
   await expect(comment).toHaveValue('My guest draft');
+  await expect(progress).toContainText('1 of 1 answered');
+  await progress.getByRole('button').click();
+  await expect(page.locator('#reconsider-save')).toBeFocused();
   await expect(page.locator('#reconsider-auth')).toContainText('Sign in to record your response');
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
@@ -92,6 +99,8 @@ test('Reconsider publishes an optional after-vote comment and deletes it with th
 
   const response = page.locator(`#your-response-${seed.statement.id}`);
   const publicOpinion = page.locator('#reconsider-public-opinions li').filter({ hasText: comment });
+  await expect(page.getByText('Your votes have been counted.')).toBeVisible();
+  await expect(page.locator('#reconsider-progress')).toHaveCount(0);
   await expect(response).toContainText('Before: Against');
   await expect(response).toContainText('Now: For');
   await expect(publicOpinion).toContainText('For');

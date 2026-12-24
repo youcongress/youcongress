@@ -33,7 +33,7 @@ export default {
     this.onChange = event => {
       if (event.target.matches(answerSelector)) {
         this.answers[event.target.name] = event.target.value
-        this.updateCommentVisibility()
+        this.updateAnswers()
       } else if (event.target.matches(delegateSelector)) {
         this.delegates[event.target.value] = event.target.checked
       } else {
@@ -65,6 +65,12 @@ export default {
       }
     }
     this.onClick = event => {
+      if (event.target.closest('[data-go-save]')) {
+        const save = this.el.querySelector('#reconsider-save')
+        save.focus({ preventScroll: true })
+        save.scrollIntoView({ block: 'center' })
+      }
+
       if (event.target.closest('[data-save-reconsider-draft] a, a[data-save-reconsider-draft]')) {
         this.saveOnReturn = true
         this.saveDraft()
@@ -126,10 +132,20 @@ export default {
         input.value = saved
       }
     })
-    this.updateCommentVisibility()
+    this.updateAnswers()
   },
 
-  updateCommentVisibility() {
+  updateAnswers() {
+    const progress = this.el.querySelector('#reconsider-progress')
+    if (progress) {
+      const questions = [...this.el.querySelectorAll('#reconsider-form fieldset[id^="statement-"]')]
+      const counts = questions.map(q => q.querySelectorAll('input[type="radio"]:checked').length)
+      const answered = counts.filter(count => count === 2).length
+      progress.hidden = !counts.some(Boolean)
+      progress.querySelector('[data-count]').textContent = answered
+      progress.querySelector('[data-go-save]').hidden = answered !== questions.length
+    }
+
     this.el.querySelectorAll('[data-reconsider-comment-field]').forEach(field => {
       field.hidden = !field.closest('fieldset').querySelector('[data-reconsider-after-vote]:checked')
     })

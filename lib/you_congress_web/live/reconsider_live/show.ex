@@ -817,6 +817,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
       <%= if @show_results do %>
         <section id="reconsider-results" class="space-y-6">
+          <p :if={@completed} role="status" class="text-center font-semibold text-green-700">
+            Your votes have been counted.
+          </p>
           <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-6 text-center">
             <p class="text-sm font-semibold uppercase tracking-wide text-indigo-700">
               Community result
@@ -1466,65 +1469,89 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </div>
           </fieldset>
 
-          <div
-            :if={!@current_user}
-            id="reconsider-auth"
-            class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
-          >
-            <h2 class="text-lg font-semibold text-gray-900">Sign in to record your response</h2>
-            <p class="mt-2 text-sm text-gray-600">
-              Signing in and enabling voting saves your completed response. Any comment you include
-              will be public.
-            </p>
-            <div class="mt-4" data-save-reconsider-draft>
-              <LoginButtons.render return_to={@draft_consent_path} email_action={:sign_up} />
-            </div>
-            <p class="mt-3 text-xs text-gray-600">
-              We save your answers and delegate choices, which may reveal political opinions.
-              <.link
-                href={~p"/privacy-policy"}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="underline"
-              >
-                Privacy policy
-              </.link>
-            </p>
-          </div>
-
-          <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
-            <.link
-              id="reconsider-consent-link"
-              href={@draft_consent_path}
-              data-save-reconsider-draft
-              class="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
+          <section id="reconsider-save" tabindex="-1" class="space-y-4 scroll-mt-24">
+            <div
+              :if={!@current_user}
+              id="reconsider-auth"
+              class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
             >
-              Continue to save my response
-            </.link>
-            <p class="mt-3 text-xs text-gray-600">
-              Your draft answers and delegate choices stay in this browser tab until you consent
-              to saving them.
+              <h2 class="text-lg font-semibold text-gray-900">Sign in to record your response</h2>
+              <p class="mt-2 text-sm text-gray-600">
+                Signing in and enabling voting saves your completed response. Any comment you include
+                will be public.
+              </p>
+              <div class="mt-4" data-save-reconsider-draft>
+                <LoginButtons.render return_to={@draft_consent_path} email_action={:sign_up} />
+              </div>
+              <p class="mt-3 text-xs text-gray-600">
+                We save your answers and delegate choices, which may reveal political opinions.
+                <.link
+                  href={~p"/privacy-policy"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline"
+                >
+                  Privacy policy
+                </.link>
+              </p>
+            </div>
+
+            <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
+              <.link
+                id="reconsider-consent-link"
+                href={@draft_consent_path}
+                data-save-reconsider-draft
+                class="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
+              >
+                Continue to save my response
+              </.link>
+              <p class="mt-3 text-xs text-gray-600">
+                Your draft answers and delegate choices stay in this browser tab until you consent
+                to saving them.
+              </p>
+            </div>
+
+            <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
+              Removing your response and delegations…
             </p>
-          </div>
 
-          <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
-            Removing your response and delegations…
-          </p>
+            <button
+              :if={VotingConsent.accepted?(@current_user)}
+              type="submit"
+              disabled={@removal_ref != nil}
+              class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
+            >
+              Save my response
+            </button>
 
-          <button
-            :if={VotingConsent.accepted?(@current_user)}
-            type="submit"
-            disabled={@removal_ref != nil}
-            class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
+            <p class="text-center text-xs text-gray-500">
+              Responses are shown in aggregate. If you have a public opinion on any of these
+              statements, it may appear under your name in these results. You can remove your
+              response at any time.
+            </p>
+          </section>
+
+          <div
+            id="reconsider-progress"
+            hidden
+            class="sticky bottom-0 z-10 rounded-t-xl border border-indigo-200 bg-white px-4 py-3 shadow-lg"
           >
-            Save my response
-          </button>
-
-          <p class="text-center text-xs text-gray-500">
-            Responses are shown in aggregate. If you have a public opinion on any of these
-            statements, it may appear under your name in these results. You can remove your
-            response at any time.
-          </p>
+            <div class="flex items-center justify-between gap-3">
+              <p role="status" class="text-sm font-medium text-gray-800">
+                <span data-count>0</span>
+                of {length(@reconsideration.reconsideration_statements)} answered
+                <span class="block text-xs text-gray-600">Not submitted yet</span>
+              </p>
+              <button
+                type="button"
+                hidden
+                data-go-save
+                class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
+              >
+                Save my votes →
+              </button>
+            </div>
+          </div>
         </.dynamic_tag>
       <% end %>
     </div>
