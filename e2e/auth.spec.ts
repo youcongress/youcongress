@@ -23,12 +23,12 @@ test('password login rejects invalid credentials, then logs in and logs out', as
 });
 
 test('emailed login link returns to the requested page and cannot be reused', async ({ page }) => {
-  const { email, link: signupLink } = await signUp(page);
+  const { email } = await signUp(page);
   await page.getByRole('link', { name: 'Log out', exact: true }).click();
   await live(page, '/log_in?return_to=/settings');
   await page.locator('#magic_link_form').getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-  const link = await emailLink(email, '/log_in/magic-link/', signupLink);
+  const link = await emailLink(email);
   await page.goto(link);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/settings');

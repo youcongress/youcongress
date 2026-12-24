@@ -18,11 +18,13 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
 
       assert html =~ "Register for an account"
       assert html =~ "Log in"
-      assert html =~ "Continue with email"
+      assert html =~ "Email me a code"
       refute html =~ ~s(type="password")
     end
 
-    test "creates a passwordless account and emails a magic link", %{conn: conn} do
+    test "creates a passwordless account and signs in only after email verification", %{
+      conn: conn
+    } do
       email = unique_user_email()
       {:ok, lv, _html} = live(conn, ~p"/sign_up?return_to=/settings")
 
@@ -31,14 +33,14 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
         |> form("#registration_form", user: %{name: "New User", email: email})
         |> render_submit()
 
-      assert html =~ "Check your email"
-      assert html =~ "expires in 15 minutes"
+      assert html =~ "Enter your confirmation code"
+      assert html =~ "within 10 minutes"
 
       user = Accounts.get_user_by_email(email)
       assert user
       assert user.hashed_password == nil
       assert user.email_confirmed_at == nil
-      assert Repo.get_by(UserToken, user_id: user.id, context: "magic_login")
+      refute Repo.get_by(UserToken, user_id: user.id, context: "magic_login")
 
       assert_email_sent(fn email_message ->
         assert email_message.to == [{"", "hector@youcongress.org"}]
@@ -52,42 +54,54 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
         true
       end)
 
-      assert_email_sent(fn email_message ->
-        assert email_message.subject == "Confirm your YouCongress email"
-        assert email_message.text_body =~ "Confirm your email"
-        assert email_message.html_body =~ ">Confirm your email</a>"
-      end)
+      code = signup_code(email)
+      token = verify_signup_code(lv, code)
+      assert has_element?(lv, "#signup-sign-in input[name=return_to][value='/settings']")
+      assert {:ok, confirmed} = Accounts.consume_magic_login_token(token)
+      assert confirmed.id == user.id
+      assert confirmed.email_confirmed_at
+      assert :error = Accounts.consume_magic_login_token(token)
     end
 
-    test "a Reconsider signup email links back to its results", %{conn: conn} do
+    test "resend replaces the code and preserves the Reconsider destination", %{conn: conn} do
       email = unique_user_email()
       return_to = "/@jejej/r/could-ai-lead-to-human-extinction"
-      results_url = YouCongressWeb.Endpoint.url() <> return_to
       {:ok, lv, _html} = live(conn, ~p"/sign_up?#{%{return_to: return_to}}")
 
       lv
       |> form("#registration_form", user: %{name: "Reconsider participant", email: email})
       |> render_submit()
 
-      assert_email_sent(fn email_message ->
-        assert email_message.subject == "New YouCongress signup"
-        assert email_message.text_body =~ "Name: Reconsider participant"
-        refute email_message.text_body =~ email
-        true
-      end)
+      first = signup_code(email)
+      render_click(lv, "resend_email")
+      second = signup_code(email)
+      invalid = if first == second, do: wrong_code(second), else: first
+      assert submit_code(lv, invalid) =~ "Incorrect code"
+      refute has_element?(lv, "#signup-sign-in")
+      verify_signup_code(lv, second)
+      assert has_element?(lv, "#signup-sign-in input[name=return_to][value='#{return_to}']")
+    end
 
-      assert_email_sent(fn email_message ->
-        assert email_message.text_body =~
-                 "Confirm your email and see results from #{results_url}"
+    test "too many wrong codes invalidate the challenge", %{conn: conn} do
+      email = unique_user_email()
+      {:ok, lv, _} = live(conn, ~p"/sign_up")
+      lv |> form("#registration_form", user: %{name: "New User", email: email}) |> render_submit()
+      code = signup_code(email)
 
-        assert email_message.html_body =~
-                 "Confirm #{email} to record your response and see results from #{results_url}."
+      for _ <- 1..5, do: submit_code(lv, wrong_code(code))
+      assert has_element?(lv, "[role=alert]", "Too many attempts.")
+      submit_code(lv, code)
+      refute has_element?(lv, "#signup-sign-in")
+      refute Accounts.get_user_by_email(email).email_confirmed_at
+      render_click(lv, "change-email")
+      assert has_element?(lv, "#registration_form")
+    end
 
-        assert email_message.html_body =~ ">Confirm email and see results</a>"
-
-        assert email_message.text_body =~
-                 "return_to=%2F%40jejej%2Fr%2Fcould-ai-lead-to-human-extinction"
-      end)
+    test "an expired sign-in code is rejected even when correct" do
+      email = unique_user_email()
+      {:ok, challenge} = Accounts.SignInCode.deliver(email)
+      expired = %{challenge | expires: System.monotonic_time(:second) - 1}
+      assert :expired = Accounts.SignInCode.verify(expired, signup_code(email))
     end
 
     test "an existing email receives the same registration response without disclosure", %{
@@ -103,14 +117,17 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
         )
         |> render_submit()
 
-      assert html =~ "Check your email"
+      assert html =~ "Enter your confirmation code"
       refute html =~ "has already been taken"
-      assert Repo.get_by(UserToken, user_id: existing_user.id, context: "magic_login")
+      refute Repo.get_by(UserToken, user_id: existing_user.id, context: "magic_login")
 
-      assert_email_sent(fn email_message ->
-        assert email_message.to == [{"", existing_user.email}]
-        assert email_message.subject == "Confirm your YouCongress email"
-      end)
+      code = signup_code(existing_user.email)
+      assert submit_code(lv, wrong_code(code)) =~ "Incorrect code"
+      refute has_element?(lv, "#signup-sign-in")
+      token = verify_signup_code(lv, code)
+      assert {:ok, confirmed} = Accounts.consume_magic_login_token(token)
+      assert confirmed.id == existing_user.id
+      refute Accounts.get_user!(confirmed.id, include: [:author]).author.name == "Different Name"
     end
 
     test "does not carry pre-consent votes through registration", %{
@@ -138,10 +155,7 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       refute Votes.get_by(%{author_id: user.author_id, statement_id: statement.id})
       assert Repo.get_by(PendingRegistrationAction, user_id: user.id).payload["votes"] == %{}
 
-      token =
-        extract_user_token(fn url_fun ->
-          Accounts.deliver_user_registration_magic_link_instructions(user, url_fun)
-        end)
+      token = verify_signup_code(lv, signup_code(email))
 
       assert {:ok, confirmed_user} = Accounts.consume_magic_login_token(token)
       assert confirmed_user.email_confirmed_at
@@ -248,5 +262,35 @@ defmodule YouCongressWeb.UserRegistrationLiveTest do
       assert html =~ "Enter your confirmation code"
       refute Accounts.get_user!(user.id).email_confirmed_at
     end
+  end
+
+  defp signup_code(email) do
+    assert_received {:email,
+                     %{to: [{"", ^email}], subject: "Your YouCongress sign-in code"} = message}
+
+    refute message.text_body =~ "/log_in/magic-link/"
+    refute message.html_body =~ "/log_in/magic-link/"
+    [code] = Regex.run(~r/\b[0-9]{6}\b/, message.text_body)
+    assert message.html_body =~ code
+    code
+  end
+
+  defp wrong_code("000000"), do: "111111"
+  defp wrong_code(_), do: "000000"
+
+  defp submit_code(view, code) do
+    view
+    |> form("#email_verification_form", user: %{email_verification_code: code})
+    |> render_submit()
+  end
+
+  defp verify_signup_code(view, code) do
+    submit_code(view, code)
+    html = view |> element("#signup-sign-in") |> render()
+
+    ["/log_in/magic-link/" <> token] =
+      html |> Floki.parse_fragment!() |> Floki.attribute("action")
+
+    token
   end
 end

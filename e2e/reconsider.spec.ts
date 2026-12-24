@@ -1,6 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { randomUUID, createHash } from 'node:crypto';
-import { test, expect, live, logIn, newVoter, confirmAge } from './support/fixtures';
+import { randomUUID } from 'node:crypto';
+import { test, expect, live, logIn, newVoter, confirmAge, emailCode } from './support/fixtures';
 
 async function verifyEmail(page: import('@playwright/test').Page, spanish = false) {
   const email = `e2e-${randomUUID()}@example.test`;
@@ -8,9 +7,7 @@ async function verifyEmail(page: import('@playwright/test').Page, spanish = fals
   await page.getByRole('button', { name: spanish ? 'Enviarme un código' : 'Email me a code' }).click();
   const codeInput = page.locator('#reconsider-code');
   await expect(codeInput).toBeVisible();
-  const key = createHash('sha256').update(email).digest('hex');
-  const message = JSON.parse(await readFile(`tmp/playwright/mailbox/${key}.json`, 'utf8'));
-  const code = message.text.match(/\b[0-9]{6}\b/)[0];
+  const code = await emailCode(email);
   const submit = page.getByRole('button', { name: spanish ? 'Verificar y continuar' : 'Verify and continue' });
   await codeInput.fill(code === '000000' ? '111111' : '000000');
   await submit.click();

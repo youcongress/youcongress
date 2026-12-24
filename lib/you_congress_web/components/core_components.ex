@@ -344,7 +344,8 @@ defmodule YouCongressWeb.CoreComponents do
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
 
   attr :rest, :global,
-    include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
+    include:
+      ~w(accept autocomplete capture cols disabled form inputmode list max maxlength min minlength
                 multiple pattern placeholder readonly required rows size step)
 
   slot :inner_block

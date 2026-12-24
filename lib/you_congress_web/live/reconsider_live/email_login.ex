@@ -2,7 +2,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
   @moduledoc "Same-tab passwordless sign-in for a guest with a local Reconsider draft."
   use YouCongressWeb, :live_component
   alias YouCongress.{Accounts, RateLimiter, Turnstile}
-  alias YouCongress.Accounts.{User, UserNotifier, UserToken}
+  alias YouCongress.Accounts.{SignInCode, User}
 
   @impl true
   def mount(socket) do
@@ -24,16 +24,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
     with true <- Accounts.change_passwordless_registration(%User{}, %{"email" => email}).valid?,
          {:ok, _} <- Turnstile.verify(params["cf-turnstile-response"]),
          :ok <- RateLimiter.check(:registration_email, email, 3, 3600),
-         :ok <- RateLimiter.check(:email_delivery_global, :global, 10_000, 86_400),
-         {code, record} = UserToken.build_confirmation_code(%User{email: email}),
-         {:ok, _} <- UserNotifier.deliver_sign_in_code(email, code) do
-      # Keep the challenge only in this connection. A new request replaces it.
-      challenge = %{
-        hash: record.token,
-        remaining: 5,
-        expires: System.monotonic_time(:second) + 600
-      }
-
+         {:ok, challenge} <- SignInCode.deliver(email) do
       {:noreply, assign(socket, :challenge, challenge)}
     else
       _ ->
@@ -57,22 +48,22 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
         %{assigns: %{challenge: %{} = challenge}} = socket
       )
       when is_binary(code) do
-    cond do
-      System.monotonic_time(:second) >= challenge.expires ->
+    case SignInCode.verify(challenge, code) do
+      :expired ->
         {:noreply,
          assign(socket, challenge: nil, error: gettext("Code expired. Request a new one."))}
 
-      Plug.Crypto.secure_compare(challenge.hash, UserToken.hash_token(String.trim(code))) ->
-        sign_in(assign(socket, :challenge, nil))
+      {:ok, email} ->
+        sign_in(assign(socket, :challenge, nil), email)
 
-      challenge.remaining <= 1 ->
+      :exhausted ->
         {:noreply,
          assign(socket, challenge: nil, error: gettext("Too many attempts. Request a new code."))}
 
-      true ->
+      {:incorrect, updated} ->
         {:noreply,
          assign(socket,
-           challenge: %{challenge | remaining: challenge.remaining - 1},
+           challenge: updated,
            error: gettext("Incorrect code. Try again.")
          )}
     end
@@ -80,9 +71,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp sign_in(socket) do
-    email = socket.assigns.email
-
+  defp sign_in(socket, email) do
     case Accounts.get_user_by_email(email) || register(email) do
       %User{} = user ->
         {:noreply, assign(socket, token: Accounts.issue_magic_login_token(user), error: nil)}

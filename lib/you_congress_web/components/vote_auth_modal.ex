@@ -60,7 +60,7 @@ defmodule YouCongressWeb.Components.VoteAuthModal do
         <div class="pt-4">
           <div id={@email_heading_wrapper_id} class="border-t border-gray-200 pt-4">
             <h3 id={@email_heading_id} class="text-sm font-semibold text-gray-900 mb-3">
-              Or sign up with email and password
+              Or sign up with an email code
             </h3>
           </div>
           <div class="pt-2">

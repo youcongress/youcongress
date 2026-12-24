@@ -25,7 +25,14 @@ export async function live(page: Page, path: string) {
   await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
 }
 
-export async function emailLink(email: string, route = '/log_in/magic-link/', previousLink = '') {
+export async function emailCode(email: string): Promise<string> {
+  const key = createHash('sha256').update(email.toLowerCase()).digest('hex');
+  const message = JSON.parse(await readFile(`tmp/playwright/mailbox/${key}.json`, 'utf8'));
+  expect(message.text).not.toContain('/log_in/magic-link/');
+  return message.text.match(/\b[0-9]{6}\b/)[0];
+}
+
+export async function emailLink(email: string, route = '/log_in/magic-link/') {
   const key = createHash('sha256').update(email.toLowerCase()).digest('hex');
   let link = '';
   await expect.poll(async () => {
@@ -33,9 +40,7 @@ export async function emailLink(email: string, route = '/log_in/magic-link/', pr
       const message = JSON.parse(await readFile(`tmp/playwright/mailbox/${key}.json`, 'utf8'));
       link = (message.text.match(/https?:\/\/[^\s<>]+/g) ?? [])
         .find((url: string) => new URL(url).pathname.startsWith(route)) ?? '';
-      if (!link) return '';
-      const url = new URL(link);
-      return url.pathname + url.search === previousLink ? '' : link;
+      return link;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
       throw error;
@@ -59,13 +64,13 @@ export async function completeEmailSignup(page: Page, { enableVoting = false } =
   await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await page.getByLabel('Name', { exact: true }).fill('Browser Test Member');
   await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'Continue with email' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  const link = await emailLink(email);
-  await page.goto(link);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  const code = page.getByLabel('6-digit code', { exact: true });
+  await expect(code).toBeVisible();
+  await code.fill(await emailCode(email));
+  await page.getByRole('button', { name: 'Verify email' }).click();
   await confirmAge(page, enableVoting);
-  return { email, link };
+  return { email };
 }
 
 export async function confirmAge(page: Page, enableVoting: boolean) {

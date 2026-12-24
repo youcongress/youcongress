@@ -5,7 +5,7 @@ defmodule YouCongressWeb.UserRegistrationLive do
 
   alias YouCongress.FeatureFlags
   alias YouCongress.Accounts
-  alias YouCongress.Accounts.User
+  alias YouCongress.Accounts.{Permissions, SignInCode, User}
   alias YouCongress.Accounts.SmsVerification
   alias YouCongress.RateLimiter
   alias YouCongress.Track
@@ -117,8 +117,8 @@ defmodule YouCongressWeb.UserRegistrationLive do
           </div>
 
           <:actions>
-            <.button phx-disable-with="Sending sign-in link..." class="w-full">
-              Continue with email
+            <.button phx-disable-with="Sending code..." class="w-full">
+              Email me a code
             </.button>
           </:actions>
         </.simple_form>
@@ -152,31 +152,26 @@ defmodule YouCongressWeb.UserRegistrationLive do
         </.simple_form>
       <% end %>
 
-      <%= if @step == :check_magic_link do %>
-        <.header class="text-center">
-          Check your email
-          <:subtitle>
-            We sent a secure confirmation link to {@user.email}. It expires in 15 minutes and can only be used once.
-          </:subtitle>
-        </.header>
-
-        <div class="mt-6 rounded-md bg-blue-50 p-4 text-sm text-blue-900">
-          Open the link to confirm your address and sign in automatically.
-        </div>
-
-        <div class="mt-4 text-center text-sm text-gray-600">
-          <p>Didn't get the email? Check your spam folder or request a new link.</p>
-          <.link href="#" phx-click="resend_magic_link" class="text-blue-600 hover:underline">
-            Resend sign-in link
-          </.link>
-        </div>
+      <%= if @step == :signing_in do %>
+        <.form
+          for={%{}}
+          id="signup-sign-in"
+          action={~p"/log_in/magic-link/#{@login_token}"}
+          phx-trigger-action={true}
+        >
+          <input type="hidden" name="return_to" value={@return_to} />
+        </.form>
       <% end %>
 
-      <%= if @step == :check_email do %>
+      <%= if @step in [:check_signup_code, :check_email] do %>
         <.header class="text-center">
           Enter your confirmation code
           <:subtitle>
-            We sent a six-digit code to {@user.email}. Codes expire 24 hours after we send them.
+            <%= if @step == :check_signup_code do %>
+              We sent a six-digit code to {@signup_email}. Enter it here within 10 minutes to sign in.
+            <% else %>
+              We sent a six-digit code to {@user.email}. Codes expire 24 hours after we send them.
+            <% end %>
           </:subtitle>
         </.header>
 
@@ -190,6 +185,13 @@ defmodule YouCongressWeb.UserRegistrationLive do
             Oops, something went wrong! Please check the errors below.
           </.error>
 
+          <p
+            :if={@step == :check_signup_code && @signup_error}
+            role="alert"
+            class="text-sm text-red-700"
+          >
+            {@signup_error}
+          </p>
           <div
             :if={email_code_locked?(@email_code_locked_until)}
             class="rounded-md bg-yellow-50 text-yellow-800 text-sm p-3"
@@ -201,6 +203,9 @@ defmodule YouCongressWeb.UserRegistrationLive do
             field={@form[:email_verification_code]}
             type="text"
             label="6-digit code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
             placeholder="123456"
             maxlength="6"
             required
@@ -222,6 +227,14 @@ defmodule YouCongressWeb.UserRegistrationLive do
           <.link href="#" phx-click="resend_email" class="text-blue-600 hover:underline">
             Resend code
           </.link>
+          <button
+            :if={@step == :check_signup_code}
+            type="button"
+            phx-click="change-email"
+            class="ml-3 text-blue-600 hover:underline"
+          >
+            Change email
+          </button>
         </div>
       <% end %>
 
@@ -423,13 +436,15 @@ defmodule YouCongressWeb.UserRegistrationLive do
     {delegate_ids, votes, pending_actions}
   end
 
-  def handle_event("save_email", params, socket) do
+  def handle_event(
+        "save_email",
+        %{"user" => %{"email" => address}} = params,
+        %{assigns: %{step: :enter_email}} = socket
+      )
+      when is_binary(address) do
     turnstile_token = params["cf-turnstile-response"]
-
-    user_params = Map.take(params["user"], ~w(email))
-
-    author_params = params["user"] |> Map.take(~w(name))
-    email = user_params["email"]
+    email = address |> String.trim() |> User.normalize_email()
+    author_params = Map.take(params["user"], ~w(name))
 
     with {:turnstile, {:ok, _}} <- {:turnstile, Turnstile.verify(turnstile_token)},
          {:rate_limit, :ok} <-
@@ -439,21 +454,9 @@ defmodule YouCongressWeb.UserRegistrationLive do
            {:global_rate_limit,
             RateLimiter.check(:registration_global, :global, 5_000, 24 * 60 * 60)},
          {:register, {:ok, %{user: user}}} <-
-           {:register, Accounts.register_passwordless_user(user_params, author_params)} do
-      Track.event("Register via email magic link", user)
-
-      enqueue_registration_magic_link(user.email, socket.assigns.return_to)
-
-      socket =
-        socket
-        |> assign(:step, :check_magic_link)
-        |> assign(:user, user)
-        |> assign_form(Accounts.change_passwordless_registration(user))
-
-      # Persist pre-registration intent. It is applied only after email confirmation.
+           {:register, Accounts.register_passwordless_user(%{"email" => email}, author_params)} do
       YouCongress.PendingActions.process(user, socket.assigns.pending_actions)
-
-      {:noreply, socket}
+      send_signup_code(socket, user)
     else
       {:rate_limit, {:error, {:rate_limited, _retry_after}}} ->
         changeset =
@@ -490,14 +493,8 @@ defmodule YouCongressWeb.UserRegistrationLive do
          |> assign_form(changeset)}
 
       {:register, {:error, :user, %Ecto.Changeset{} = changeset, _}} ->
-        if Accounts.get_user_by_email(email) do
-          enqueue_registration_magic_link(email, socket.assigns.return_to)
-
-          {:noreply,
-           socket
-           |> assign(:step, :check_magic_link)
-           |> assign(:user, %User{email: User.normalize_email(email)})
-           |> assign_form(Accounts.change_passwordless_registration(%User{}))}
+        if user = Accounts.get_user_by_email(email) do
+          send_signup_code(socket, user)
         else
           changeset = Ecto.Changeset.put_change(changeset, :name, author_params["name"])
 
@@ -513,6 +510,40 @@ defmodule YouCongressWeb.UserRegistrationLive do
          socket
          |> put_flash(:error, "Failed to create author")
          |> push_event("reset_turnstile", %{})}
+    end
+  end
+
+  def handle_event("change-email", _, %{assigns: %{step: :check_signup_code}} = socket) do
+    {:noreply,
+     socket
+     |> assign(step: :enter_email, signup_challenge: nil, check_errors: false)
+     |> assign_form(Accounts.change_passwordless_registration(%User{}))}
+  end
+
+  def handle_event(
+        "verify_email",
+        %{"user" => %{"email_verification_code" => code}},
+        %{assigns: %{step: :check_signup_code, signup_challenge: challenge}} = socket
+      )
+      when is_binary(code) do
+    case challenge && SignInCode.verify(challenge, code) do
+      {:ok, email} ->
+        finish_signup(assign(socket, :signup_challenge, nil), email)
+
+      {:incorrect, updated} ->
+        signup_error(assign(socket, :signup_challenge, updated), "Incorrect code. Try again.")
+
+      :expired ->
+        signup_error(assign(socket, :signup_challenge, nil), "Code expired. Request a new one.")
+
+      :exhausted ->
+        signup_error(
+          assign(socket, :signup_challenge, nil),
+          "Too many attempts. Request a new code."
+        )
+
+      _ ->
+        signup_error(assign(socket, :signup_challenge, nil), "Request a new code to continue.")
     end
   end
 
@@ -700,7 +731,17 @@ defmodule YouCongressWeb.UserRegistrationLive do
     end
   end
 
-  def handle_event("resend_email", _params, socket) do
+  def handle_event("resend_email", _, %{assigns: %{step: :check_signup_code}} = socket) do
+    email = socket.assigns.signup_email
+
+    if RateLimiter.allowed?(:registration_email, email, 3, @delivery_window_seconds) do
+      send_signup_code(socket, Accounts.get_user_by_email(email))
+    else
+      signup_error(socket, "Too many requests. Please wait before trying again.")
+    end
+  end
+
+  def handle_event("resend_email", _params, %{assigns: %{step: :check_email}} = socket) do
     user = socket.assigns.user
 
     if RateLimiter.allowed?(:confirmation_email, user.email, 3, @delivery_window_seconds) and
@@ -712,21 +753,6 @@ defmodule YouCongressWeb.UserRegistrationLive do
        |> reset_email_code_state()
        |> assign_form(email_code_changeset())
        |> put_flash(:info, "A new verification code has been sent to your email.")}
-    else
-      {:noreply, put_flash(socket, :error, "Too many requests. Please wait before trying again.")}
-    end
-  end
-
-  def handle_event("resend_magic_link", _params, socket) do
-    user = socket.assigns.user
-
-    if RateLimiter.allowed?(:registration_magic_link, user.email, 3, @delivery_window_seconds) and
-         RateLimiter.allowed?(:email_delivery_global, :global, 10_000, 24 * 60 * 60) do
-      enqueue_registration_magic_link(user.email, socket.assigns.return_to)
-
-      {:noreply,
-       socket
-       |> put_flash(:info, "A new sign-in link has been sent to your email.")}
     else
       {:noreply, put_flash(socket, :error, "Too many requests. Please wait before trying again.")}
     end
@@ -858,8 +884,55 @@ defmodule YouCongressWeb.UserRegistrationLive do
     Accounts.change_user_registration(user || %User{}, initial_values)
   end
 
-  defp enqueue_registration_magic_link(email, return_to) do
-    Accounts.enqueue_account_email(:registration, email, return_to: return_to)
+  defp send_signup_code(socket, user) do
+    resending? = socket.assigns.step == :check_signup_code
+    email = if user, do: user.email, else: socket.assigns.signup_email
+
+    # Keep guest sign-in separate from confirmation of an authenticated X account.
+    # Never attach the submitted account to the socket before proof of email ownership.
+    socket =
+      assign(socket,
+        step: :check_signup_code,
+        signup_email: email,
+        signup_error: nil,
+        check_errors: false
+      )
+
+    result =
+      if is_nil(user) or Permissions.blocked?(user),
+        do: {:ok, nil},
+        else: SignInCode.deliver(email)
+
+    case result do
+      {:ok, challenge} ->
+        socket =
+          if resending?, do: put_flash(socket, :info, "A new code has been sent."), else: socket
+
+        {:noreply,
+         socket
+         |> assign(:signup_challenge, challenge)
+         |> assign_form(email_code_changeset())}
+
+      {:error, _} ->
+        signup_error(
+          assign(socket, :signup_challenge, nil),
+          "Could not send a code. Please try again."
+        )
+    end
+  end
+
+  defp signup_error(socket, message) do
+    {:noreply, socket |> assign(:signup_error, message) |> assign_form(email_code_changeset())}
+  end
+
+  defp finish_signup(socket, email) do
+    with %User{} = user <- Accounts.get_user_by_email(email),
+         false <- Permissions.blocked?(user) do
+      token = Accounts.issue_magic_login_token(user)
+      {:noreply, assign(socket, step: :signing_in, login_token: token)}
+    else
+      _ -> signup_error(socket, "Could not sign in. Please try again.")
+    end
   end
 
   defp phone_number_present?(%User{phone_number: number}) when is_binary(number) do
