@@ -12,10 +12,12 @@ test('Council onboarding saves people and reasons, delegates, and respects direc
   await member.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(member).toContainText('Carefully weighs the evidence');
   await page.reload();
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await expect(member).toContainText('Carefully weighs the evidence');
   await page.locator('#finish-council-onboarding').click();
   await expect(page.locator('#council-onboarding')).toHaveCount(0);
   await page.reload();
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await expect(page.locator('#council-onboarding')).toHaveCount(0);
 
   await live(page, seed.statement.path);
@@ -25,7 +27,9 @@ test('Council onboarding saves people and reasons, delegates, and respects direc
   await expect(page.locator('#statement-council-breakdown')).toBeVisible();
   await expect(page.locator('#statement-council')).toContainText(seed.person.name);
   await page.locator('#cast-vote-against').click();
+  await expect(page.locator('#cast-vote-against')).toContainText('✓');
   await page.reload();
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await expect(page.locator('#cast-vote-against')).toContainText('✓');
   await page.getByRole('button', { name: 'Clear direct vote', exact: true }).click();
   await expect(page.locator('#cast-vote-for')).toContainText('✓');
@@ -37,6 +41,7 @@ test('Council onboarding saves people and reasons, delegates, and respects direc
   await member.getByRole('button', { name: `Remove ${seed.person.name}`, exact: true }).click();
   await expect(member).toHaveCount(0);
   await page.reload();
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
   await expect(member).toHaveCount(0);
   await live(page, seed.statement.path);
   await expect(page.locator('#cast-vote-for')).not.toContainText('✓');
