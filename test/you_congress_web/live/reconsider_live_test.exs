@@ -417,7 +417,13 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     conn = log_in_user(conn, participant)
     {:ok, view, _html} = live(conn, reconsideration_path(context))
 
-    assert has_element?(view, "#statement-#{context.statement.id} legend", "(134 opinions)")
+    assert has_element?(
+             view,
+             "#statement-#{context.statement.id} legend",
+             context.statement.title
+           )
+
+    refute has_element?(view, "#reconsider-form", "(134 opinions)")
 
     params = %{
       "response" => %{

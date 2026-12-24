@@ -697,14 +697,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="w-full px-1 text-base font-semibold text-gray-900">
-              <span class="flex items-baseline justify-between gap-3">
-                <span>{index}. {Gettext.dgettext(
-                  YouCongressWeb.Gettext,
-                  "statements",
-                  item.statement_title
-                )}</span>
-                <OpinionCount.render count={item.statement.opinions_count} />
-              </span>
+              {index}. {Gettext.dgettext(YouCongressWeb.Gettext, "statements", item.statement_title)}
             </legend>
 
             <div class="mt-4 grid gap-5 md:grid-cols-2">
