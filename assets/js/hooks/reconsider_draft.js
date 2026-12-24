@@ -9,6 +9,11 @@ export default {
     this.key = this.el.dataset.draftKey
     this.owner = this.el.dataset.draftOwner
     this.counted = new Set()
+    this.saveObserver = new IntersectionObserver(([entry]) => {
+      if (entry.target !== this.saveSection) return
+      this.saveVisible = entry.intersectionRatio >= 0.3
+      this.updateShortcut()
+    }, { threshold: 0.3, rootMargin: '0px 0px -96px 0px' })
     this.answers = {}
     this.comments = {}
     this.saveOnReturn = false
@@ -84,6 +89,13 @@ export default {
   },
 
   updated() {
+    const section = this.el.querySelector('#reconsider-save')
+    if (section !== this.saveSection) {
+      this.saveObserver.disconnect()
+      this.saveSection = section
+      this.saveVisible = false
+      if (section) this.saveObserver.observe(section)
+    }
     if (this.el.dataset.completed === 'true') {
       this.answers = {}
       this.comments = {}
@@ -111,6 +123,11 @@ export default {
     this.pushEvent('progress', { stage })
   },
 
+  updateShortcut() {
+    const shortcut = this.el.querySelector('[data-go-save]')
+    if (shortcut) shortcut.hidden = !this.ready || this.saveVisible
+  },
+
   updateAnswers() {
     let ready = false
     const progress = this.el.querySelector('#reconsider-progress')
@@ -121,7 +138,8 @@ export default {
       progress.hidden = !counts.some(Boolean)
       progress.querySelector('[data-count]').textContent = answered
       ready = answered === questions.length
-      progress.querySelector('[data-go-save]').hidden = !ready
+      this.ready = ready
+      this.updateShortcut()
       const title = this.el.querySelector('[data-save-title]')
       if (title) {
         title.hidden = ready
@@ -166,6 +184,7 @@ export default {
   },
 
   destroyed() {
+    this.saveObserver.disconnect()
     this.el.removeEventListener('change', this.onChange)
     this.el.removeEventListener('input', this.onComment)
     this.el.removeEventListener('submit', this.onSubmit, true)

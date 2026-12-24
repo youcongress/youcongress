@@ -27,7 +27,11 @@ test('Spanish voting preserves a draft through verification, age and consent', a
   await expect(page.locator('#reconsider-page')).toHaveAttribute('lang', 'es');
   await expect(page.locator('input[name$="[before]"][value=against]')).toBeChecked();
   await page.locator('input[name$="[after]"][value=for]').locator('..').click();
-  await page.getByRole('button', { name: 'Guardar mis votos' }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const shortcut = page.getByRole('button', { name: 'Guardar mis votos' });
+  await shortcut.click();
+  await expect(page.locator('[data-go-save]')).toBeHidden();
+  await expect(page.locator('#reconsider-progress')).toBeVisible();
   await verifyEmail(page, true);
   await expect(page.getByText('Antes de participar')).toBeVisible();
   await page.getByLabel('Tengo 18 años o más.').check();
@@ -56,7 +60,9 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await expect(comment).toBeVisible();
   await expect(comment).toHaveValue('My guest draft');
   await expect(progress).toContainText('1 of 1 answered');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await progress.getByRole('button').click();
+  await expect(progress.locator('[data-go-save]')).toBeHidden();
   await expect(page.locator('#reconsider-save')).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Your votes are ready!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);

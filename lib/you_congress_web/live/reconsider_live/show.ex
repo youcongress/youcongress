@@ -905,7 +905,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 type="button"
                 hidden
                 data-go-save
-                class="rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
+                class="shrink-0 rounded-lg bg-indigo-600 px-3 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
               >
                 {gettext("Save my votes →")}
               </button>
