@@ -21,7 +21,7 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await expect(progress).toContainText('1 of 1 answered');
   await progress.getByRole('button').click();
   await expect(page.locator('#reconsider-save')).toBeFocused();
-  await expect(page.locator('#reconsider-auth')).toContainText('Sign in to record your response');
+  await expect(page.getByRole('heading', { name: 'Your votes are ready!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
 

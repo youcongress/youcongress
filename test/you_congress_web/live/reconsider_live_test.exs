@@ -51,7 +51,8 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ "Before this article"
     assert has_element?(view, "#reconsider-creator-attribution", "Created on YouCongress by")
     refute has_element?(view, "#reconsider-share-banner")
-    assert html =~ "Sign in to record your response"
+    assert has_element?(view, "#reconsider-auth", "Save your votes")
+    assert has_element?(view, "#reconsider-auth a", "Continue with Google")
     refute has_element?(view, "#reconsider-enable-voting")
     refute has_element?(view, "#reconsider-form[phx-submit]")
     refute has_element?(view, "fieldset[id^=statement-][disabled]")

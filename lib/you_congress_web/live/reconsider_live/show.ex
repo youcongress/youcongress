@@ -1105,6 +1105,77 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </details>
           </fieldset>
 
+          <section id="reconsider-save" tabindex="-1" class="space-y-4 scroll-mt-24">
+            <div
+              :if={!@current_user}
+              id="reconsider-auth"
+              class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
+            >
+              <h2 class="text-center text-2xl font-bold text-indigo-950">
+                <span data-save-title>Save your votes</span>
+                <span data-ready-title hidden>Your votes are ready!</span>
+              </h2>
+              <p class="mx-auto mt-2 max-w-md text-center text-gray-700">
+                Sign in and enable voting to count your votes and compare them with the group.
+              </p>
+              <p class="mt-2 text-center text-sm text-gray-700">
+                Votes are private unless you add a comment. A comment makes that vote public under your name.
+              </p>
+              <div class="mx-auto mt-5 max-w-sm" data-save-reconsider-draft>
+                <LoginButtons.render
+                  prominent
+                  return_to={@draft_consent_path}
+                  email_action={:sign_up}
+                />
+              </div>
+              <p class="mt-3 text-xs text-gray-600">
+                We save your answers and delegate choices, which may reveal political opinions.
+                <.link
+                  href={~p"/privacy-policy"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline"
+                >
+                  Privacy policy
+                </.link>
+              </p>
+            </div>
+
+            <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
+              <.link
+                id="reconsider-consent-link"
+                href={@draft_consent_path}
+                data-save-reconsider-draft
+                class="block w-full rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
+              >
+                Continue to save my response
+              </.link>
+              <p class="mt-3 text-xs text-gray-600">
+                Your draft answers and delegate choices stay in this browser tab until you consent
+                to saving them.
+              </p>
+            </div>
+
+            <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
+              Removing your response and delegations…
+            </p>
+
+            <button
+              :if={VotingConsent.accepted?(@current_user)}
+              type="submit"
+              disabled={@removal_ref != nil}
+              class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
+            >
+              Save my response
+            </button>
+
+            <p class="text-center text-xs text-gray-500">
+              Responses are shown in aggregate. If you have a public opinion on any of these
+              statements, it may appear under your name in these results. You can remove your
+              response at any time.
+            </p>
+          </section>
+
           <fieldset
             id="reconsider-delegates"
             class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
@@ -1468,68 +1539,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               </.link>
             </div>
           </fieldset>
-
-          <section id="reconsider-save" tabindex="-1" class="space-y-4 scroll-mt-24">
-            <div
-              :if={!@current_user}
-              id="reconsider-auth"
-              class="rounded-xl border border-indigo-200 bg-indigo-50 p-5"
-            >
-              <h2 class="text-lg font-semibold text-gray-900">Sign in to record your response</h2>
-              <p class="mt-2 text-sm text-gray-600">
-                Signing in and enabling voting saves your completed response. Any comment you include
-                will be public.
-              </p>
-              <div class="mt-4" data-save-reconsider-draft>
-                <LoginButtons.render return_to={@draft_consent_path} email_action={:sign_up} />
-              </div>
-              <p class="mt-3 text-xs text-gray-600">
-                We save your answers and delegate choices, which may reveal political opinions.
-                <.link
-                  href={~p"/privacy-policy"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="underline"
-                >
-                  Privacy policy
-                </.link>
-              </p>
-            </div>
-
-            <div :if={@current_user && !VotingConsent.accepted?(@current_user)} class="text-center">
-              <.link
-                id="reconsider-consent-link"
-                href={@draft_consent_path}
-                data-save-reconsider-draft
-                class="inline-block rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-500"
-              >
-                Continue to save my response
-              </.link>
-              <p class="mt-3 text-xs text-gray-600">
-                Your draft answers and delegate choices stay in this browser tab until you consent
-                to saving them.
-              </p>
-            </div>
-
-            <p :if={@removal_ref} role="status" class="text-center text-sm text-gray-600">
-              Removing your response and delegations…
-            </p>
-
-            <button
-              :if={VotingConsent.accepted?(@current_user)}
-              type="submit"
-              disabled={@removal_ref != nil}
-              class="w-full rounded-lg bg-indigo-600 px-5 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
-            >
-              Save my response
-            </button>
-
-            <p class="text-center text-xs text-gray-500">
-              Responses are shown in aggregate. If you have a public opinion on any of these
-              statements, it may appear under your name in these results. You can remove your
-              response at any time.
-            </p>
-          </section>
 
           <div
             id="reconsider-progress"

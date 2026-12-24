@@ -143,7 +143,13 @@ export default {
       const answered = counts.filter(count => count === 2).length
       progress.hidden = !counts.some(Boolean)
       progress.querySelector('[data-count]').textContent = answered
-      progress.querySelector('[data-go-save]').hidden = answered !== questions.length
+      const ready = answered === questions.length
+      progress.querySelector('[data-go-save]').hidden = !ready
+      const title = this.el.querySelector('[data-save-title]')
+      if (title) {
+        title.hidden = ready
+        this.el.querySelector('[data-ready-title]').hidden = !ready
+      }
     }
 
     this.el.querySelectorAll('[data-reconsider-comment-field]').forEach(field => {
