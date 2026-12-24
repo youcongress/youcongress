@@ -45,6 +45,7 @@ test('casts, changes, abstains, and clears a persistent direct vote', async ({ p
     await page.locator(`#cast-vote-${answer}`).click();
     await expect(page.locator(`#cast-vote-${answer}`)).toContainText('✓');
     await page.reload();
+    await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
     await expect(page.locator(`#cast-vote-${answer}`)).toContainText('✓');
   }
   await page.getByRole('button', { name: 'Clear direct vote', exact: true }).click();
