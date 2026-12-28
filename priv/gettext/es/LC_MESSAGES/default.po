@@ -132,9 +132,6 @@ msgstr "Tus votos ya cuentan."
 msgid "Community result"
 msgstr "Resultado del grupo"
 
-msgid "This is a self-reported result from a self-selected audience, not a representative poll."
-msgstr "Los resultados reflejan lo que declaran quienes decidieron participar. La encuesta no es representativa."
-
 msgid "Community responses"
 msgstr "Respuestas del grupo"
 

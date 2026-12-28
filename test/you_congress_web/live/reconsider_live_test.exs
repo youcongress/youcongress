@@ -500,7 +500,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     refute has_element?(view, "#delegation-results")
     refute YouCongress.Delegations.delegating?(participant.author_id, context.delegate.id)
-    assert html =~ "self-reported result"
+    refute html =~ "self-reported result"
 
     assert has_element?(
              view,

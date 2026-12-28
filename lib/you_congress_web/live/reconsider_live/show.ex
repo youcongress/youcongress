@@ -935,11 +935,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 "Results update in batches of at least 10 participants. Small groups and answer counts are hidden for privacy."
               )}
             </p>
-            <p class="mt-3 text-xs text-gray-500">
-              {gettext(
-                "This is a self-reported result from a self-selected audience, not a representative poll."
-              )}
-            </p>
           </div>
 
           <div
