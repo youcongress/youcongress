@@ -81,7 +81,11 @@ config :you_congress, :feature_flags, %{log_in_with_x: true}
 # Playwright runs a real HTTP server with its own disposable database. Keep all
 # test fakes (including Turnstile and external AI services) enabled.
 if System.get_env("PLAYWRIGHT") == "1" do
-  config :you_congress, YouCongress.Repo, database: "you_congress_e2e"
+  # Concurrent LiveViews share a disposable database. Sandbox auto mode
+  # would reserve a connection for each socket until it disconnects.
+  config :you_congress, YouCongress.Repo,
+    database: "you_congress_e2e",
+    pool: DBConnection.ConnectionPool
 
   config :you_congress, YouCongressWeb.Endpoint,
     http: [ip: {127, 0, 0, 1}, port: 4003],

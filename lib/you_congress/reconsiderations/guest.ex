@@ -5,6 +5,7 @@ defmodule YouCongress.Reconsiderations.Guest do
   protect against lost HTTP replies and double spending across application nodes.
   """
   import Ecto.Query
+  alias YouCongress.Reconsiderations.Updates
   alias YouCongress.Repo
   alias YouCongressWeb.Endpoint
 
@@ -57,6 +58,7 @@ defmodule YouCongress.Reconsiderations.Guest do
         end,
         log: false
       )
+      |> Updates.results_changed(page.id)
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_answers}
@@ -111,6 +113,7 @@ defmodule YouCongress.Reconsiderations.Guest do
 
   def remove(page_id, token) do
     Repo.transaction(fn -> take!(page_id, token) && :removed end, log: false)
+    |> Updates.results_changed(page_id)
   end
 
   # Called inside the same transaction as the account write or removal.

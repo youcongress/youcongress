@@ -6,6 +6,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Reconsiderations
   alias YouCongress.Reconsiderations.Counts
   alias YouCongress.Reconsiderations.PublicResults
+  alias YouCongress.Reconsiderations.Updates
   alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
   alias YouCongressWeb.Components.LoginButtons
@@ -22,6 +23,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     reconsideration =
       Reconsiderations.get_reconsideration_by_username_and_slug!(username, slug)
 
+    manager = manager?(current_user, reconsideration)
+    if connected?(socket), do: Updates.subscribe(reconsideration.id, manager)
+
     return_to =
       ~p"/@#{reconsideration.creator.username}/r/#{reconsideration.slug}"
 
@@ -34,7 +38,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:guest_counted, false)
       |> assign(:segment, "all")
       |> assign(:reconsideration, reconsideration)
-      |> assign(:can_manage_reconsideration, manager?(current_user, reconsideration))
+      |> assign(:can_manage_reconsideration, manager)
       |> assign(:return_to, return_to)
       |> assign(:draft_consent_path, draft_consent_path)
       |> assign(:answers, @answers)
@@ -61,7 +65,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:counted, MapSet.new())
       |> assign(
         :counts,
-        if(manager?(current_user, reconsideration), do: Counts.totals(reconsideration.id))
+        if(manager, do: Counts.totals(reconsideration.id))
       )
 
     {:ok, socket}
@@ -73,7 +77,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       {:noreply,
        socket
        |> assign(:show_results, true)
-       |> assign(:stats, PublicResults.for_page(socket.assigns.reconsideration))}
+       |> refresh_results()}
     else
       {:noreply,
        socket
@@ -89,6 +93,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       socket
     else
       Counts.increment(socket.assigns.reconsideration.id, stage)
+      Updates.activity_changed(socket.assigns.reconsideration.id)
       update(socket, :counted, &MapSet.put(&1, stage))
     end
   end
@@ -127,8 +132,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         %{assigns: %{current_user: nil}} = socket
       )
       when is_boolean(counted) do
-    stats = if counted, do: PublicResults.for_page(socket.assigns.reconsideration)
-    {:noreply, assign(socket, guest_counted: counted, stats: stats, segment: "all")}
+    {:noreply, socket |> assign(guest_counted: counted, segment: "all") |> refresh_results()}
   end
 
   def handle_event(
@@ -213,6 +217,12 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   def handle_event("remove-response", _params, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_info(:results_changed, socket) do
+    {:noreply, socket |> refresh_results() |> refresh_activity()}
+  end
+
+  def handle_info(:activity_changed, socket), do: {:noreply, refresh_activity(socket)}
+
   def handle_info({ref, result}, %{assigns: %{removal_ref: ref}} = socket)
       when is_reference(ref) do
     Process.demonitor(ref, [:flush])
@@ -326,7 +336,25 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     |> assign(:show_results, responses != [])
     |> assign(:segment, "all")
     |> assign(:personal_responses, Map.new(responses, &{&1.statement_id, &1}))
-    |> assign(:stats, if(responses == [], do: nil, else: PublicResults.for_page(page)))
+    |> refresh_results()
+  end
+
+  defp refresh_activity(%{assigns: %{can_manage_reconsideration: true}} = socket) do
+    assign(socket, :counts, Counts.totals(socket.assigns.reconsideration.id))
+  end
+
+  defp refresh_activity(socket), do: socket
+
+  defp refresh_results(socket) do
+    %{reconsideration: page, segment: segment} = socket.assigns
+
+    if socket.assigns.show_results or socket.assigns.guest_counted do
+      stats = PublicResults.for_page(page)
+      selected = if Map.has_key?(stats, segment), do: segment, else: "all"
+      assign(socket, stats: stats, segment: selected, participant_count: stats["all"]["total"])
+    else
+      assign(socket, stats: nil, participant_count: Reconsiderations.participant_count(page.id))
+    end
   end
 
   defp segment_label("all"), do: gettext("All participants")
@@ -500,7 +528,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         </dl>
         <p class="mt-3 text-xs text-gray-500">
           {gettext(
-            "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals."
+            "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in."
           )}
         </p>
       </details>
@@ -517,6 +545,15 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           class="mt-2 text-sm text-gray-500"
         >
           {gettext("Created on YouCongress by")} {author_name(@reconsideration.creator)}
+        </p>
+        <p
+          id="reconsider-participants"
+          aria-live="polite"
+          aria-atomic="true"
+          class="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-600"
+        >
+          <.icon name="hero-users" class="h-4 w-4" />
+          {ngettext("%{count} participant", "%{count} participants", @participant_count)}
         </p>
         <%= if video_id = YouTube.video_id(@reconsideration) do %>
           <div class="mx-auto mt-6 aspect-video max-w-lg overflow-hidden rounded-xl bg-gray-100 shadow-sm">
@@ -642,7 +679,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 </summary>
                 <p class="mt-2 text-sm">
                   {gettext(
-                    "Answers may reveal political opinions. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
+                    "Answers may reveal political opinions. Someone who knows when you voted could infer your answers from live results. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
                   )}
                   <.link
                     href={~p"/privacy-policy"}
@@ -904,7 +941,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             </p>
             <% summary = @stats[@segment] %>
             <div
-              :if={summary}
+              :if={map_size(@stats) > 1}
               id="reconsider-segments"
               role="group"
               aria-label={gettext("Filter participants")}
@@ -930,9 +967,12 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 count: summary["total"]
               )}
             </p>
-            <p class="mt-3 text-sm text-gray-600">
-              {gettext(
-                "Results update in batches of at least 10 participants. Small groups and answer counts are hidden for privacy."
+            <p
+              :if={@participant_count < PublicResults.overall_minimum()}
+              class="mt-3 text-sm text-gray-600"
+            >
+              {gettext("Results appear once %{minimum} people participate.",
+                minimum: PublicResults.overall_minimum()
               )}
             </p>
           </div>

@@ -123,7 +123,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert get_resp_header(resp, "set-cookie") == []
     {:ok, view, _} = live(page)
     render_hook(view, "guest-counted", %{"counted" => true})
-    assert has_element?(view, "#reconsider-results", "Small groups")
+    assert has_element?(view, "#reconsider-results", "Results appear once 3 people participate.")
     refute has_element?(view, "#reconsider-segments")
     refute has_element?(view, "[id^=transition-]")
     user = user_fixture()
@@ -184,6 +184,76 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(manager, "#reconsider-counts", "Voting activity")
     render_hook(manager, "progress", %{"stage" => "visit"})
     assert counts == YouCongress.Reconsiderations.Counts.totals(context.reconsideration.id)
+  end
+
+  test "a manager sees live guest saves, edits, transfers and withdrawal without refreshing",
+       %{conn: conn} = c do
+    alias YouCongress.Reconsiderations.Guest
+    page = c.reconsideration
+    id = c.statement.id
+
+    {:ok, view, _} =
+      live(log_in_user(conn, c.creator), reconsideration_path(c) <> "?results=true")
+
+    assert has_element?(view, "#reconsider-participants", "0 participants")
+    answers = %{to_string(id) => %{"before" => "against", "after" => "for"}}
+    time = System.system_time(:second)
+    {:ok, token} = Guest.save(page, answers, Ecto.UUID.generate(), time)
+    assert has_element?(view, "#reconsider-participants", "1 participant")
+    refute has_element?(view, "#community-transitions-#{id}")
+    for _ <- 1..2, do: Guest.save(page, answers, Ecto.UUID.generate(), time)
+    assert has_element?(view, "#reconsider-participants", "3 participants")
+    assert has_element?(view, "#transition-#{id}-against-for", "3 responses")
+    refute has_element?(view, "#reconsider-segments")
+
+    {:ok, replacement} =
+      Guest.save(
+        page,
+        put_in(answers, [to_string(id), "after"], "against"),
+        Ecto.UUID.generate(),
+        time,
+        token
+      )
+
+    assert has_element?(view, "#transition-#{id}-against-for", "2 responses")
+    assert has_element?(view, "#reconsider-results", "67%")
+    user = user_fixture()
+    {:ok, _} = Reconsiderations.claim_anonymous(page, user, replacement, nil)
+    assert has_element?(view, "#reconsider-participants", "3 participants")
+    {:ok, _} = YouCongress.Privacy.VotingConsent.withdraw(user)
+    assert has_element?(view, "#reconsider-participants", "2 participants")
+    refute has_element?(view, "#community-transitions-#{id}")
+    refute has_element?(view, "#reconsider-results", "batches")
+  end
+
+  test "a selected verification breakdown disappears as soon as its group falls below ten",
+       %{conn: conn} = c do
+    page = c.reconsideration
+    id = c.statement.id
+    answers = %{to_string(id) => %{"before" => "against", "after" => "for"}}
+
+    emails =
+      for _ <- 1..10 do
+        email =
+          user_fixture()
+          |> Ecto.Changeset.change(phone_number_confirmed_at: nil)
+          |> Repo.update!()
+
+        {:ok, _} = Reconsiderations.submit_response(page, email, answers, [])
+        {:ok, _} = Reconsiderations.submit_response(page, user_fixture(), answers, [])
+        email
+      end
+
+    {:ok, view, _} =
+      live(log_in_user(conn, c.creator), reconsideration_path(c) <> "?results=true")
+
+    selector = "#reconsider-segments [phx-value-segment=email]"
+    assert has_element?(view, selector, "Email verified (10)")
+    view |> element(selector) |> render_click()
+    assert has_element?(view, "#transition-#{id}-against-for", "10 responses")
+    {:ok, _} = Accounts.confirm_user_phone(hd(emails))
+    refute has_element?(view, "#reconsider-segments")
+    assert has_element?(view, "#transition-#{id}-against-for", "20 responses")
   end
 
   test "a participant without consent can draft answers but cannot send or save them",
@@ -490,7 +560,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#reconsider-public-opinions h3", "(134 opinions)")
 
     refute has_element?(view, "#community-transitions-#{context.statement.id}")
-    assert has_element?(view, "#reconsider-results", "Small groups")
+    assert has_element?(view, "#reconsider-results", "Results appear once 3 people participate.")
 
     assert has_element?(view, "#your-response-#{context.statement.id}", "Your response")
     assert has_element?(view, "#your-response-#{context.statement.id}", "Unchanged")

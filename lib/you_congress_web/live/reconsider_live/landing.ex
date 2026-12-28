@@ -89,7 +89,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
             </span>
             <h3 class="mt-4 text-lg font-semibold text-gray-900">See the shared result</h3>
             <p class="mt-2 text-sm leading-6 text-gray-600">
-              See how many people changed their minds. Results update in batches of at least ten. Small groups and rare answers are hidden.
+              Follow participation as people respond. Once three people take part, see how many changed their minds in real time.
             </p>
           </article>
         </div>

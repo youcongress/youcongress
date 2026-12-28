@@ -23,7 +23,8 @@ defmodule YouCongress.Reconsiderations do
     PublicOpinions,
     Reconsideration,
     ReconsiderationStatement,
-    Response
+    Response,
+    Updates
   }
 
   alias YouCongress.Repo
@@ -225,6 +226,7 @@ defmodule YouCongress.Reconsiderations do
         do_submit_response(page, owner, responses || original, [], nil, [])
       end
     end)
+    |> Updates.results_changed(page.id)
   end
 
   def submit_response(
@@ -255,6 +257,7 @@ defmodule YouCongress.Reconsiderations do
         new_people
       )
     end)
+    |> Updates.results_changed(reconsideration.id)
   end
 
   defp do_submit_response(
@@ -311,6 +314,7 @@ defmodule YouCongress.Reconsiderations do
       remove_saved_response(reconsideration, user, responses)
     end)
     |> unwrap_transaction()
+    |> Updates.results_changed(reconsideration.id)
   end
 
   defp remove_saved_response(reconsideration, user, responses) do
@@ -540,11 +544,16 @@ defmodule YouCongress.Reconsiderations do
     |> Repo.all()
     |> Enum.each(&remove_submitted_selection(user, &1))
 
-    Repo.delete_all(from r in Response, where: r.author_id == ^user.author_id)
+    {_, page_ids} =
+      Repo.delete_all(
+        from r in Response, where: r.author_id == ^user.author_id, select: r.reconsideration_id
+      )
 
     Repo.delete_all(
       from s in DelegateSelection, where: s.participant_author_id == ^user.author_id
     )
+
+    Enum.uniq(page_ids)
   end
 
   defp remove_submitted_selection(user, selection) do
@@ -618,23 +627,94 @@ defmodule YouCongress.Reconsiderations do
       }
   end
 
-  defp participant_totals(participants) do
-    from(p in subquery(participants),
-      group_by: p.segment,
-      select: {p.segment, count(), filter(count(), p.changed)}
+  def participant_count(id) do
+    from(page in Reconsideration,
+      where: page.id == ^id,
+      left_join: g in "reconsideration_guest_totals",
+      on: g.reconsideration_id == page.id,
+      left_join: r in Response,
+      on: r.reconsideration_id == page.id,
+      group_by: g.counters,
+      select:
+        count(r.author_id, :distinct) + fragment("COALESCE((?->>'total')::bigint, 0)", g.counters)
     )
-    |> Repo.all()
-    |> Enum.reduce({%{"all" => 0}, %{"all" => 0}}, fn {segment, total, changed},
-                                                      {totals, changes} ->
-      {totals |> Map.put(segment, total) |> Map.update!("all", &(&1 + total)),
-       changes |> Map.put(segment, changed) |> Map.update!("all", &(&1 + changed))}
+    |> Repo.one!()
+  end
+
+  # Read all segments and guest totals in a single database snapshot. A
+  # concurrent signup transfer must appear on exactly one side of the tally.
+  def result_stats(page) do
+    base = from r in Response, where: r.reconsideration_id == ^page.id
+    participants = participants(base)
+
+    totals =
+      from p in subquery(participants),
+        group_by: p.segment,
+        select: %{segment: p.segment, total: count(), changed: filter(count(), p.changed)}
+
+    transitions =
+      from r in base,
+        join: p in subquery(participants),
+        on: p.author_id == r.author_id,
+        group_by: [p.segment, r.statement_id, r.before_answer, r.after_answer],
+        select: %{
+          segment: p.segment,
+          statement_id: r.statement_id,
+          before_answer: r.before_answer,
+          after_answer: r.after_answer,
+          count: count()
+        }
+
+    rows =
+      Repo.all(
+        from(page in Reconsideration,
+          where: page.id == ^page.id,
+          left_join: g in "reconsideration_guest_totals",
+          on: g.reconsideration_id == page.id,
+          left_join: t in subquery(totals),
+          on: true,
+          left_join: answer in subquery(transitions),
+          on: answer.segment == t.segment,
+          select: {g.counters, t, answer}
+        ),
+        log: false
+      )
+
+    # The outer joins also cover a questionnaire with only guest responses.
+    guests = elem(hd(rows), 0) || %{}
+    accounts = Enum.reject(rows, fn {_, t, _} -> is_nil(t.segment) end)
+    counts = segment_totals(accounts, :total, guests["total"])
+    changes = segment_totals(accounts, :changed, guests["changed"])
+    answers = Enum.map(accounts, &elem(&1, 2))
+
+    Map.new(counts, fn {name, total} ->
+      changed = Map.get(changes, name, 0)
+      counters = if name in ["all", "anonymous"], do: guests, else: %{}
+
+      by_statement =
+        answers
+        |> Enum.filter(&(name == "all" or &1.segment == name))
+        |> Enum.map(&Map.delete(&1, :segment))
+        |> Enum.group_by(& &1.statement_id)
+
+      {name,
+       %{
+         segment: name,
+         counts: counts,
+         total_participants: total,
+         changed_participants: changed,
+         unchanged_participants: total - changed,
+         changed_percent: percent(changed, total),
+         statements: statement_stats(page, counters, by_statement)
+       }}
     end)
   end
 
-  defp include_guests(values, 0), do: values
-
-  defp include_guests(values, n),
-    do: values |> Map.put("anonymous", n) |> Map.update!("all", &(&1 + n))
+  defp segment_totals(rows, key, guests) do
+    accounts = Map.new(rows, fn {_, t, _} -> {t.segment, t[key]} end)
+    groups = if guests && guests > 0, do: Map.put(accounts, "anonymous", guests), else: accounts
+    Map.put(groups, "all", Enum.sum(Map.values(groups)))
+  end
 
   defp segment_query(base, _, "all"), do: base
   defp segment_query(base, _, "anonymous"), do: where(base, [r], is_nil(r.author_id))
@@ -646,27 +726,22 @@ defmodule YouCongress.Reconsiderations do
 
   def stats(%Reconsideration{} = reconsideration, segment \\ "all") when segment in @segments do
     base = from r in Response, where: r.reconsideration_id == ^reconsideration.id
-    participants = participants(base)
-    {counts, changes} = participant_totals(participants)
-    guests = Guest.counters(reconsideration.id)
-    counts = include_guests(counts, Map.get(guests, "total", 0))
-    changes = include_guests(changes, Map.get(guests, "changed", 0))
-    guests = if segment in ["all", "anonymous"], do: guests, else: %{}
-    total_participants = Map.get(counts, segment, 0)
-    changed_participants = Map.get(changes, segment, 0)
-    base = segment_query(base, participants, segment)
+    results = result_stats(reconsideration)
 
-    transitions_by_statement =
-      base
-      |> group_by([r], [r.statement_id, r.before_answer, r.after_answer])
-      |> select([r], %{
-        statement_id: r.statement_id,
-        before_answer: r.before_answer,
-        after_answer: r.after_answer,
-        count: count(r.id)
-      })
-      |> Repo.all()
-      |> Enum.group_by(& &1.statement_id)
+    stats =
+      Map.get_lazy(results, segment, fn ->
+        %{
+          segment: segment,
+          counts: results["all"].counts,
+          total_participants: 0,
+          changed_participants: 0,
+          unchanged_participants: 0,
+          changed_percent: 0,
+          statements: statement_stats(reconsideration, %{}, %{})
+        }
+      end)
+
+    base = segment_query(base, participants(base), segment)
 
     delegate_counts =
       DelegateSelection
@@ -680,51 +755,42 @@ defmodule YouCongress.Reconsiderations do
       |> Repo.all()
       |> Map.new()
 
-    statement_stats =
-      Enum.map(reconsideration.reconsideration_statements, fn item ->
-        transitions =
-          Guest.transitions(guests, item.statement_id) ++
-            Map.get(transitions_by_statement, item.statement_id, [])
+    delegates = delegate_stats(reconsideration, delegate_counts, stats.total_participants)
+    Map.put(stats, :delegates, delegates)
+  end
 
-        total = Enum.sum_by(transitions, & &1.count)
+  defp statement_stats(reconsideration, guests, transitions_by_statement) do
+    Enum.map(reconsideration.reconsideration_statements, fn item ->
+      transitions =
+        Guest.transitions(guests, item.statement_id) ++
+          Map.get(transitions_by_statement, item.statement_id, [])
 
-        changed =
-          transitions
-          |> Enum.reject(&(&1.before_answer == &1.after_answer))
-          |> Enum.sum_by(& &1.count)
+      total = Enum.sum_by(transitions, & &1.count)
 
-        transitions =
-          transitions
-          |> Enum.group_by(&{&1.before_answer, &1.after_answer})
-          |> Enum.map(fn {_, [row | _] = rows} ->
-            n = Enum.sum_by(rows, & &1.count)
-            Map.merge(row, %{count: n, percent: percent(n, total)})
-          end)
-          |> Enum.sort_by(&transition_sort_key/1)
+      changed =
+        transitions
+        |> Enum.reject(&(&1.before_answer == &1.after_answer))
+        |> Enum.sum_by(& &1.count)
 
-        %{
-          statement_id: item.statement_id,
-          title: item.statement_title,
-          total: total,
-          changed: changed,
-          unchanged: total - changed,
-          changed_percent: percent(changed, total),
-          transitions: transitions
-        }
-      end)
+      transitions =
+        transitions
+        |> Enum.group_by(&{&1.before_answer, &1.after_answer})
+        |> Enum.map(fn {_, [row | _] = rows} ->
+          n = Enum.sum_by(rows, & &1.count)
+          Map.merge(row, %{count: n, percent: percent(n, total)})
+        end)
+        |> Enum.sort_by(&transition_sort_key/1)
 
-    delegate_rows = delegate_stats(reconsideration, delegate_counts, total_participants)
-
-    %{
-      segment: segment,
-      counts: counts,
-      total_participants: total_participants,
-      changed_participants: changed_participants,
-      unchanged_participants: total_participants - changed_participants,
-      changed_percent: percent(changed_participants, total_participants),
-      statements: statement_stats,
-      delegates: delegate_rows
-    }
+      %{
+        statement_id: item.statement_id,
+        title: item.statement_title,
+        total: total,
+        changed: changed,
+        unchanged: total - changed,
+        changed_percent: percent(changed, total),
+        transitions: transitions
+      }
+    end)
   end
 
   defp delegate_stats(reconsideration, delegate_counts, total_participants) do

@@ -108,7 +108,7 @@ defmodule YouCongress.Privacy.VotingConsent do
       erase_council_delegations(user)
 
       # Erase response snapshots without restoring an earlier private vote.
-      YouCongress.Reconsiderations.erase_private_participation(user)
+      page_ids = YouCongress.Reconsiderations.erase_private_participation(user)
 
       # Private rows are not Council evidence. Do not use ordinary vote deletion,
       # which restores a delegated projection as a convenience for normal clearing.
@@ -126,10 +126,21 @@ defmodule YouCongress.Privacy.VotingConsent do
 
       if user.voting_consented_at, do: receipt(user, "withdrawn")
 
-      user
-      |> Ecto.Changeset.change(voting_consented_at: nil, voting_consent_version: nil)
-      |> Repo.update!()
+      updated =
+        user
+        |> Ecto.Changeset.change(voting_consented_at: nil, voting_consent_version: nil)
+        |> Repo.update!()
+
+      {updated, page_ids}
     end)
+    |> case do
+      {:ok, {user, page_ids}} ->
+        Enum.each(page_ids, &YouCongress.Reconsiderations.Updates.results_changed/1)
+        {:ok, user}
+
+      error ->
+        error
+    end
   end
 
   defp erase_council_delegations(user) do

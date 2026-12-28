@@ -48,8 +48,8 @@ msgstr "Responsable del tratamiento"
 msgid "Privacy and your rights"
 msgstr "Privacidad y tus derechos"
 
-msgid "Answers may reveal political opinions. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
-msgstr "Las respuestas pueden revelar opiniones políticas. Conservamos los totales y guardamos un recibo cifrado en este navegador. Con él puedes ver, cambiar o eliminar tu aportación. Si el recibo caduca o lo borras, tu aportación seguirá en el total."
+msgid "Answers may reveal political opinions. Someone who knows when you voted could infer your answers from live results. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
+msgstr "Las respuestas pueden revelar opiniones políticas. Alguien que sepa cuándo has votado podría deducir tus respuestas a partir de los resultados en directo. Conservamos los totales y guardamos un recibo cifrado en este navegador. Con él puedes ver, cambiar o eliminar tu aportación. Si el recibo caduca o lo borras, tu aportación seguirá en el total."
 
 msgid "Counting your answers…"
 msgstr "Contando tus respuestas…"
@@ -72,8 +72,8 @@ msgstr "Contado de forma anónima"
 msgid "See results ↓"
 msgstr "Ver resultados ↓"
 
-msgid "Results update in batches of at least 10 participants. Small groups and answer counts are hidden for privacy."
-msgstr "Los resultados se actualizan en bloques de al menos 10 participantes. Para proteger la privacidad, se ocultan los grupos pequeños y las respuestas poco frecuentes."
+msgid "Results appear once %{minimum} people participate."
+msgstr "Los resultados aparecen cuando participan al menos %{minimum} personas."
 
 msgid "Enable voting to link this response"
 msgstr "Activa la votación para vincular esta respuesta"
@@ -384,8 +384,8 @@ msgstr "Regresos con sesión iniciada"
 msgid "Votes saved"
 msgstr "Votos guardados"
 
-msgid "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in. Refresh for new totals."
-msgstr "Cada paso cuenta acciones. Las visitas repetidas pueden volver a contar. Se excluye a quienes gestionan la página. Quienes ya han iniciado sesión omiten ese paso. Actualiza la página para ver los últimos datos."
+msgid "Each step counts actions. Repeat visits can count again. Page managers are excluded. Signed-in voters skip sign-in."
+msgstr "Cada paso cuenta acciones. Las visitas repetidas pueden volver a contar. Se excluye a quienes gestionan la página. Quienes ya han iniciado sesión omiten ese paso."
 
 msgid "Confirm your email and that you are 18 or over before enabling voting."
 msgstr "Confirma tu correo y que tienes 18 años o más antes de activar la votación."

@@ -177,56 +177,66 @@ defmodule YouCongress.ReconsiderationsTest do
                :abstain
     end
 
-    test "results are batched, with small groups and sparse transitions suppressed", c do
+    test "counts immediately, publishes mixed answers from three and retracts below three", c do
       page = c.reconsideration
-      for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
-      assert %{} == PublicResults.for_page(page)
-      {:ok, _} = Guest.save(page, c.answers, c.request, c.time)
+      id = to_string(c.first_statement.id)
+      assert PublicResults.for_page(page) == %{"all" => %{"total" => 0}}
+
+      for n <- 1..2 do
+        {:ok, _} = Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+        assert Reconsiderations.participant_count(page.id) == n
+        assert PublicResults.for_page(page) == %{"all" => %{"total" => n}}
+      end
+
+      unchanged =
+        Map.new(c.answers, fn {id, answer} -> {id, %{answer | "after" => answer["before"]}} end)
+
+      {:ok, _} = Reconsiderations.submit_response(page, c.participant, unchanged, [])
       initial = PublicResults.for_page(page)
-      assert initial["all"]["total"] == 10
-      assert initial["all"]["percent"] == 100
+      assert initial["all"]["total"] == 3
+      assert initial["all"]["percent"] == 67
+      assert Enum.map(initial["all"]["statements"][id]["transitions"], & &1["count"]) == [2, 1]
+      refute initial["phone"]
+      refute initial["anonymous"]
 
-      {:ok, _} =
-        Reconsiderations.submit_response(
-          page,
-          c.participant,
-          put_in(c.answers, [to_string(c.first_statement.id), "after"], "abstain"),
-          []
-        )
-
+      {:ok, token} = Guest.save(page, c.answers, c.request, c.time)
+      assert PublicResults.for_page(page)["all"]["percent"] == 75
+      {:ok, edited} = Guest.save(page, unchanged, Ecto.UUID.generate(), c.time, token)
+      assert PublicResults.for_page(page)["all"]["percent"] == 50
+      assert Reconsiderations.participant_count(page.id) == 4
+      {:ok, :removed} = Guest.remove(page.id, edited)
       assert PublicResults.for_page(page) == initial
-      for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
-      next = PublicResults.for_page(page)
-      assert next["all"]["total"] == 20
-      refute next["phone"]
-      refute next["anonymous"]
-      refute next["all"]["statements"][to_string(c.first_statement.id)]
+      {:ok, :removed} = Reconsiderations.remove_response(page, c.participant)
+      assert PublicResults.for_page(page) == %{"all" => %{"total" => 2}}
     end
 
-    test "publishes sufficiently large groups and suppresses small changes between batches", c do
+    test "breakdowns require ten in every represented group and update after a single change",
+         c do
       page = c.reconsideration
       id = to_string(c.first_statement.id)
       other = put_in(c.answers, [id, "after"], "abstain")
 
       for _ <- 1..10 do
-        {:ok, _} = Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
         {:ok, _} = Reconsiderations.submit_response(page, user_fixture(), other, [])
       end
 
+      for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+      assert Map.keys(PublicResults.for_page(page)) == ["all"]
+      {:ok, token} = Guest.save(page, c.answers, c.request, c.time)
       first = PublicResults.for_page(page)
       assert first["all"]["total"] == 20
       assert first["anonymous"]["total"] == 10
       assert first["phone"]["total"] == 10
       assert length(first["all"]["statements"][id]["transitions"]) == 2
 
-      for _ <- 1..2 do
-        {:ok, _} = Guest.save(page, other, Ecto.UUID.generate(), c.time)
-        for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
-        next = PublicResults.for_page(page)
-        refute next["all"]["statements"][id]
-        refute next["phone"]["statements"][id]
-        assert next["all"]["statements"][to_string(c.second_statement.id)]
-      end
+      {:ok, _} = Guest.save(page, other, Ecto.UUID.generate(), c.time)
+      assert PublicResults.for_page(page)["anonymous"]["total"] == 11
+      {:ok, _} = Reconsiderations.claim_anonymous(page, c.participant, token, nil)
+      assert PublicResults.for_page(page)["phone"]["total"] == 11
+      assert Reconsiderations.participant_count(page.id) == 21
+      email = c.creator |> Ecto.Changeset.change(phone_number_confirmed_at: nil) |> Repo.update!()
+      {:ok, _} = Reconsiderations.submit_response(page, email, other, [])
+      assert Map.keys(PublicResults.for_page(page)) == ["all"]
     end
 
     test "all participants are counted once and verification groups update with the account", c do

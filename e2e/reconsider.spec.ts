@@ -127,7 +127,8 @@ test('anonymous answers survive reload, can be edited and removed, and stay in t
   await before.locator('..').click();
   await expect(result).toHaveCount(0);
   await after.locator('..').click();
-  await expect(result).toContainText('Small groups');
+  await expect(result).toContainText('Community result');
+  await expect(result).not.toContainText('batches');
   await expect(page.locator('#reconsider-auth')).toContainText('Your anonymous votes have been counted.');
   await live(page, seed.reconsiderPath);
   await expect(result).toBeVisible();
@@ -253,6 +254,11 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
   await expect(page.getByText('Consider the evidence.', { exact: true })).toBeVisible();
   await expect(page.locator('#reconsider-share-banner')).toBeVisible();
   const url = page.url();
+  const count = page.locator('#reconsider-participants');
+  await expect(count).toHaveText('0 participants');
+  await page.locator('#reconsider-see-results').click();
+  await page.locator('#reconsider-counts summary').click();
+  await expect(page.locator('#reconsider-results')).toContainText('Results appear once 3 people participate.');
   // A separate browser session sees the actual public page, without creator controls.
   const guest = await page.context().browser()!.newContext();
   try {
@@ -266,12 +272,40 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
     const question = visitor.locator(`#statement-${seed.statement.id}`);
     await question.locator('input[name$="[before]"][value=against]').locator('..').click();
     await question.locator('input[name$="[after]"][value=for]').locator('..').click();
+    await expect(count).toHaveText('1 participant');
+    await expect(page.locator('#reconsider-counts dd').last()).toHaveText('1');
     await verifyEmail(visitor);
     await confirmAge(visitor, true);
     await expect(visitor.locator('#reconsider-results')).toBeVisible();
-    await live(page, url);
-    await page.locator('#reconsider-counts summary').click();
+    await expect(count).toHaveText('1 participant');
     await expect(page.locator('#reconsider-counts dd')).toHaveText(['1', '1', '1', '1', '1', '1']);
+
+    const browser = page.context().browser()!;
+    const second = await browser.newPage();
+    const third = await browser.newPage();
+    try {
+      for (const voter of [second, third]) {
+        await live(voter, url);
+        await voter.locator('input[name$="[before]"][value=against]').locator('..').click();
+        await voter.locator('input[name$="[after]"][value=for]').locator('..').click();
+        await expect(voter.locator('#reconsider-results')).toBeVisible();
+      }
+      for (const viewer of [page, visitor, second, third]) {
+        await expect(viewer.locator('#reconsider-participants')).toHaveText('3 participants');
+        await expect(viewer.locator('#reconsider-results')).toContainText('100%');
+        await expect(viewer.locator('#reconsider-segments')).toHaveCount(0);
+      }
+      await third.locator('input[name$="[after]"][value=against]').locator('..').click();
+      await expect(page.locator('#reconsider-results')).toContainText('67%');
+      third.once('dialog', dialog => dialog.accept());
+      await third.locator('[data-guest-remove]').click();
+      await expect(count).toHaveText('2 participants');
+      await expect(page.locator('#reconsider-results')).toContainText('Results appear once 3 people participate.');
+      await expect(visitor.locator('[id^=community-transitions-]')).toHaveCount(0);
+    } finally {
+      await second.close();
+      await third.close();
+    }
   } finally {
     await guest.close();
   }

@@ -6,8 +6,6 @@ unless Mix.env() == :test and System.get_env("PLAYWRIGHT") == "1" and
   raise "Playwright setup may only reset you_congress_e2e in MIX_ENV=test"
 end
 
-Ecto.Adapters.SQL.Sandbox.mode(Repo, :auto)
-
 %{rows: tables} =
   Repo.query!(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename != 'schema_migrations'"

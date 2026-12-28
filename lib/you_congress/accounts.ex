@@ -10,6 +10,7 @@ defmodule YouCongress.Accounts do
   alias YouCongress.Accounts.Permissions
   alias YouCongress.Authors.Author
   alias YouCongress.Countries
+  alias YouCongress.Reconsiderations.Updates
   alias YouCongress.Workers.{AccountEmailWorker, NewUserSignupNotificationWorker}
   alias YouCongressWeb.Endpoint
 
@@ -347,6 +348,7 @@ defmodule YouCongress.Accounts do
     |> User.phone_number_changeset(%{"phone_number" => phone_number})
     |> reset_phone_confirmation_on_change()
     |> Repo.update()
+    |> notify_verification_change(user)
   end
 
   def update_login_with_x(%User{} = user, attrs) do
@@ -664,7 +666,7 @@ defmodule YouCongress.Accounts do
     with {:ok, _token} <- fetch_active_confirmation_token(user, code),
          {:ok, %{user: confirmed_user}} <- Repo.transaction(confirm_user_multi(user)) do
       _ = YouCongress.PendingActions.process_staged(confirmed_user)
-      {:ok, confirmed_user}
+      notify_verification_change({:ok, confirmed_user}, user)
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :invalid_code}
@@ -877,7 +879,7 @@ defmodule YouCongress.Accounts do
     case Repo.update(changeset) do
       {:ok, confirmed_user} = result ->
         _ = YouCongress.PendingActions.process_staged(confirmed_user)
-        result
+        notify_verification_change(result, user)
 
       {:error, _changeset} = error ->
         error
@@ -904,10 +906,21 @@ defmodule YouCongress.Accounts do
     |> maybe_update_phone_verified_author_country(user, country)
     |> Repo.transaction()
     |> case do
-      {:ok, %{user: user}} -> {:ok, user}
+      {:ok, %{user: confirmed}} -> notify_verification_change({:ok, confirmed}, user)
       {:error, _operation, changeset, _changes} -> {:error, changeset}
     end
   end
+
+  defp notify_verification_change({:ok, updated} = result, previous) do
+    if updated.phone_number_confirmed_at != previous.phone_number_confirmed_at or
+         updated.email_confirmed_at != previous.email_confirmed_at do
+      Updates.verification_changed(updated.author_id)
+    end
+
+    result
+  end
+
+  defp notify_verification_change(error, _previous), do: error
 
   ## API keys
 
