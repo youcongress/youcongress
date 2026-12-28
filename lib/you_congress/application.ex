@@ -32,6 +32,7 @@ defmodule YouCongress.Application do
       {Task.Supervisor, name: YouCongress.TaskSupervisor},
       # In-memory ETS cache (per-node, TTL based)
       YouCongress.Cache,
+      YouCongress.Reconsiderations.GuestLimiter,
       # Start the PubSub system
       {Phoenix.PubSub, name: YouCongress.PubSub},
       # Start the Endpoint (http/https)

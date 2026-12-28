@@ -54,6 +54,213 @@ defmodule YouCongress.ReconsiderationsTest do
     }
   end
 
+  describe "aggregate-only guest voting" do
+    alias YouCongress.Reconsiderations.{Guest, GuestLimiter, PublicResults, Response}
+
+    setup c do
+      %{
+        time: System.system_time(:second),
+        request: Ecto.UUID.generate(),
+        answers: %{
+          to_string(c.first_statement.id) => %{"before" => "against", "after" => "for"},
+          to_string(c.second_statement.id) => %{"before" => "for", "after" => "against"}
+        }
+      }
+    end
+
+    test "complete pairs only, no comments, individuals, votes, or accounts", c do
+      page = c.reconsideration
+      users = Repo.aggregate(Accounts.User, :count)
+      votes = Repo.aggregate(Votes.Vote, :count)
+      first = to_string(c.first_statement.id)
+
+      for answers <- [
+            Map.delete(c.answers, first),
+            put_in(c.answers, [first, "comment"], "secret"),
+            put_in(c.answers, [first, "after"], "bad")
+          ] do
+        assert {:error, :invalid_answers} = Guest.save(page, answers, c.request, c.time)
+      end
+
+      assert {:ok, receipt} = Guest.save(page, c.answers, c.request, c.time)
+      assert {:ok, duplicate} = Guest.save(page, c.answers, c.request, c.time)
+      assert Repo.aggregate(Accounts.User, :count) == users
+      assert Repo.aggregate(Votes.Vote, :count) == votes
+      refute Repo.exists?(Response)
+
+      assert Guest.counters(page.id) == %{
+               "total" => 1,
+               "changed" => 1,
+               "#{first}:against:for" => 1,
+               "#{c.second_statement.id}:for:against" => 1
+             }
+
+      assert Guest.restore(page.id, receipt) == {:ok, c.answers}
+      assert {:error, :invalid_receipt} = Guest.remove(page.id + 1, receipt)
+      assert {:error, :invalid_receipt} = Guest.remove(page.id, receipt <> "bad")
+
+      updated = put_in(c.answers, [first, "after"], "against")
+      assert {:ok, replacement} = Guest.save(page, updated, Ecto.UUID.generate(), c.time, receipt)
+      assert {:error, :spent} = Guest.remove(page.id, duplicate)
+      assert {:error, :spent} = Guest.save(page, c.answers, c.request, c.time)
+      assert Guest.counters(page.id)["total"] == 1
+      assert Guest.counters(page.id)["#{first}:against:against"] == 1
+      assert {:ok, :removed} = Guest.remove(page.id, replacement)
+      assert {:error, :spent} = Guest.remove(page.id, replacement)
+      assert Guest.counters(page.id) == %{}
+    end
+
+    test "guest throttling is independent per action and page", c do
+      page = c.reconsideration.id
+      for _ <- 1..20, do: assert(GuestLimiter.allowed?("192.0.2.1", page, "save"))
+      refute GuestLimiter.allowed?("192.0.2.1", page, "save")
+      assert GuestLimiter.allowed?("192.0.2.1", page, "remove")
+      assert GuestLimiter.allowed?("192.0.2.1", page + 1, "save")
+      assert GuestLimiter.allowed?("192.0.2.2", page, "save")
+    end
+
+    test "old retry requests expire and cleanup preserves current redemption markers", c do
+      page = c.reconsideration
+      assert {:error, :invalid_answers} = Guest.save(page, c.answers, c.request, c.time - 601)
+      {:ok, receipt} = Guest.save(page, c.answers, c.request, c.time)
+      assert {:ok, :removed} = Guest.remove(page.id, receipt)
+
+      Repo.insert_all("reconsideration_receipt_uses", [
+        %{digest: :crypto.strong_rand_bytes(32), purge_on: Date.utc_today()}
+      ])
+
+      assert {1, _} = Guest.prune()
+      assert {:error, :spent} = Guest.remove(page.id, receipt)
+    end
+
+    test "transfer rechecks eligibility and rolls back both redemption and subtraction on failure",
+         c do
+      page = c.reconsideration
+      {:ok, token} = Guest.save(page, c.answers, c.request, c.time)
+      unconsented = user_fixture(%{voting_consented_at: nil})
+      underage = user_fixture(%{adult_confirmed_at: nil})
+
+      assert {:error, :voting_consent_required} =
+               Reconsiderations.claim_anonymous(page, unconsented, token, nil)
+
+      assert {:error, :account_incomplete} =
+               Reconsiderations.claim_anonymous(page, underage, token, nil)
+
+      assert {:error, :incomplete_answers} =
+               Reconsiderations.claim_anonymous(page, c.participant, token, %{})
+
+      assert Guest.restore(page.id, token) == {:ok, c.answers}
+      assert Guest.counters(page.id)["total"] == 1
+      assert {:ok, [_, _]} = Reconsiderations.claim_anonymous(page, c.participant, token, nil)
+      assert Guest.counters(page.id) == %{}
+      assert Reconsiderations.stats(page).counts == %{"all" => 1, "phone" => 1}
+      assert {:error, :spent} = Reconsiderations.claim_anonymous(page, c.creator, token, nil)
+      refute Reconsiderations.participated?(page.id, c.creator.author_id)
+
+      assert Votes.get_by(author_id: c.participant.author_id, statement_id: c.first_statement.id).answer ==
+               :for
+    end
+
+    test "explicit transfer keeps the existing account vote and removes only the duplicate", c do
+      page = c.reconsideration
+      {:ok, token} = Guest.save(page, c.answers, c.request, c.time)
+      original = put_in(c.answers, [to_string(c.first_statement.id), "after"], "abstain")
+      {:ok, _} = Reconsiderations.submit_response(page, c.participant, original, [])
+
+      assert {:ok, :kept_account} =
+               Reconsiderations.claim_anonymous(page, c.participant, token, nil)
+
+      assert Guest.counters(page.id) == %{}
+      assert Reconsiderations.stats(page).total_participants == 1
+
+      assert Votes.get_by(author_id: c.participant.author_id, statement_id: c.first_statement.id).answer ==
+               :abstain
+    end
+
+    test "results are batched, with small groups and sparse transitions suppressed", c do
+      page = c.reconsideration
+      for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+      assert %{} == PublicResults.for_page(page)
+      {:ok, _} = Guest.save(page, c.answers, c.request, c.time)
+      initial = PublicResults.for_page(page)
+      assert initial["all"]["total"] == 10
+      assert initial["all"]["percent"] == 100
+
+      {:ok, _} =
+        Reconsiderations.submit_response(
+          page,
+          c.participant,
+          put_in(c.answers, [to_string(c.first_statement.id), "after"], "abstain"),
+          []
+        )
+
+      assert PublicResults.for_page(page) == initial
+      for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+      next = PublicResults.for_page(page)
+      assert next["all"]["total"] == 20
+      refute next["phone"]
+      refute next["anonymous"]
+      refute next["all"]["statements"][to_string(c.first_statement.id)]
+    end
+
+    test "publishes sufficiently large groups and suppresses small changes between batches", c do
+      page = c.reconsideration
+      id = to_string(c.first_statement.id)
+      other = put_in(c.answers, [id, "after"], "abstain")
+
+      for _ <- 1..10 do
+        {:ok, _} = Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+        {:ok, _} = Reconsiderations.submit_response(page, user_fixture(), other, [])
+      end
+
+      first = PublicResults.for_page(page)
+      assert first["all"]["total"] == 20
+      assert first["anonymous"]["total"] == 10
+      assert first["phone"]["total"] == 10
+      assert length(first["all"]["statements"][id]["transitions"]) == 2
+
+      for _ <- 1..2 do
+        {:ok, _} = Guest.save(page, other, Ecto.UUID.generate(), c.time)
+        for _ <- 1..9, do: Guest.save(page, c.answers, Ecto.UUID.generate(), c.time)
+        next = PublicResults.for_page(page)
+        refute next["all"]["statements"][id]
+        refute next["phone"]["statements"][id]
+        assert next["all"]["statements"][to_string(c.second_statement.id)]
+      end
+    end
+
+    test "all participants are counted once and verification groups update with the account", c do
+      page = c.reconsideration
+      assert {:ok, _} = Guest.save(page, c.answers, c.request, c.time)
+
+      email =
+        c.participant |> Ecto.Changeset.change(phone_number_confirmed_at: nil) |> Repo.update!()
+
+      unchanged =
+        Map.new(c.answers, fn {id, answer} -> {id, %{answer | "after" => answer["before"]}} end)
+
+      assert {:ok, _} = Reconsiderations.submit_response(page, email, unchanged, [])
+
+      assert {:ok, _} =
+               Reconsiderations.submit_response(page, c.creator, c.answers, [c.delegate.id])
+
+      stats = Reconsiderations.stats(page)
+      assert stats.counts == %{"all" => 3, "anonymous" => 1, "email" => 1, "phone" => 1}
+      assert stats.changed_participants == 2
+      assert stats.changed_percent == 67
+      assert Enum.all?(stats.statements, &(&1.total == 3 and &1.changed == 2))
+      assert Reconsiderations.stats(page, "email").changed_participants == 0
+      assert Reconsiderations.stats(page, "phone").changed_participants == 1
+      anonymous = Reconsiderations.stats(page, "anonymous")
+      assert anonymous.changed_participants == 1
+      assert Enum.all?(anonymous.statements, &(&1.total == 1 and length(&1.transitions) == 1))
+      assert hd(anonymous.delegates).count == 0
+      assert {:ok, _} = Accounts.confirm_user_phone(email)
+      assert Reconsiderations.stats(page, "phone").total_participants == 2
+      assert Reconsiderations.stats(page, "email").total_participants == 0
+    end
+  end
+
   test "records historical answers, current votes, and selected delegates", context do
     responses = %{
       to_string(context.first_statement.id) => %{"before" => "against", "after" => "for"},

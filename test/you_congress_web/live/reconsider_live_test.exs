@@ -56,7 +56,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#reconsider-page[lang=en]", "AI might become conscious")
   end
 
-  test "a guest cannot submit responses before authentication and consent",
+  test "the signed-in submission route still requires authentication and consent",
        %{conn: conn} = context do
     {:ok, view, html} = live(conn, reconsideration_path(context))
 
@@ -64,7 +64,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ "Before this article"
     assert has_element?(view, "#reconsider-creator-attribution", "Created on YouCongress by")
     refute has_element?(view, "#reconsider-share-banner")
-    assert has_element?(view, "#reconsider-auth", "Save your votes")
+    assert has_element?(view, "#reconsider-auth", "Save to your account")
     assert has_element?(view, "#reconsider-auth a", "Continue with Google")
     refute has_element?(view, "#reconsider-enable-voting")
     refute has_element?(view, "#reconsider-form[phx-submit]")
@@ -91,6 +91,46 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert html =~ URI.encode_www_form(URI.encode_www_form(reconsideration_path(context)))
     refute html =~ "pending_actions="
     refute html =~ "Community result"
+  end
+
+  test "guest submission is sessionless, strips analytics and can be claimed only once",
+       %{conn: conn} = context do
+    path = reconsideration_path(context)
+    page = get(conn, path)
+    assert page.assigns.guest_questionnaire
+    refute page.resp_body =~ "plausible.io/js"
+    assert page.resp_body =~ "Auto-counted when complete"
+    assert page.resp_body =~ "Privacy and your rights"
+    refute page.resp_cookies["_you_congress_reconsider"]
+    assert get_resp_header(page, "referrer-policy") == ["no-referrer"]
+
+    params = %{
+      "page" => context.reconsideration.id,
+      "action" => "save",
+      "request" => Ecto.UUID.generate(),
+      "time" => System.system_time(:second),
+      "answers" => %{
+        to_string(context.statement.id) => %{"before" => "against", "after" => "for"}
+      }
+    }
+
+    assert json_response(post(conn, "/reconsider/anonymous", params), 422)
+    resp = conn |> put_req_header("x-reconsider", "1") |> post("/reconsider/anonymous", params)
+    assert %{"receipt" => receipt} = json_response(resp, 200)
+    assert get_resp_header(resp, "cache-control") == ["no-store"]
+    assert get_resp_header(resp, "set-cookie") == []
+    {:ok, view, _} = live(page)
+    render_hook(view, "guest-counted", %{"counted" => true})
+    assert has_element?(view, "#reconsider-results", "Small groups")
+    refute has_element?(view, "#reconsider-segments")
+    refute has_element?(view, "[id^=transition-]")
+    user = user_fixture()
+    {:ok, signed_in, _} = live(log_in_user(build_conn(), user), path)
+    refute Reconsiderations.participated?(context.reconsideration.id, user.author_id)
+    render_hook(signed_in, "claim-guest", %{"receipt" => receipt})
+    assert has_element?(signed_in, "#your-response-#{context.statement.id}", "Now: For")
+    assert_push_event(signed_in, "guest-transferred", %{})
+    assert Reconsiderations.stats(context.reconsideration).counts == %{"all" => 1, "phone" => 1}
   end
 
   test "the emailed code signs in an existing voter once, without submitting a vote",
@@ -395,7 +435,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     refute has_element?(view, "#reconsider-youtube-video")
   end
 
-  test "an authenticated participant sees community transitions separately from their response",
+  test "an authenticated participant sees their own answer while small totals are hidden",
        %{conn: conn} = context do
     prior_participant = user_fixture()
     Repo.update!(Ecto.Changeset.change(context.statement, opinions_count: 134))
@@ -436,8 +476,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     html = render_submit(view, "submit", params)
     assert html =~ "Community result"
-    assert html =~ "50%"
-    assert html =~ "w-percent-50"
+    refute html =~ "w-percent-50"
     refute html =~ ~s(style="width: 50%")
 
     assert has_element?(
@@ -448,19 +487,8 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#result-#{context.statement.id} h2", "(134 opinions)")
     assert has_element?(view, "#reconsider-public-opinions h3", "(134 opinions)")
 
-    assert has_element?(view, "#community-transitions-#{context.statement.id}")
-
-    assert has_element?(
-             view,
-             "#transition-#{context.statement.id}-against-for",
-             "Against → For 1 response (50%)"
-           )
-
-    assert has_element?(
-             view,
-             "#transition-#{context.statement.id}-for-for",
-             "For → For 1 response (50%)"
-           )
+    refute has_element?(view, "#community-transitions-#{context.statement.id}")
+    assert has_element?(view, "#reconsider-results", "Small groups")
 
     assert has_element?(view, "#your-response-#{context.statement.id}", "Your response")
     assert has_element?(view, "#your-response-#{context.statement.id}", "Unchanged")

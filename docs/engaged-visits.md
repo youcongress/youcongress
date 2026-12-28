@@ -21,7 +21,9 @@ can both count. Plausible ends a session after 30 minutes of inactivity.
 | `Dataset download` | Click on the full dataset or a statement's quotes CSV |
 | `Vote saved` | A direct vote or change of vote succeeds |
 | `Delegation saved` | A successful Council or linked list save adds a delegate to an entry |
-| `Reconsider submitted` | A Reconsider response is saved successfully |
+| `Reconsider submitted` | An account-linked Reconsider response is saved successfully |
+
+Guest Reconsider questionnaires skip Plausible and engagement tracking.
 
 The timer pauses when the tab is hidden or the window loses focus. It fires at
 most once per pageview. A LiveView path change starts a fresh timer. Query

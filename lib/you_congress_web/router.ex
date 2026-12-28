@@ -36,6 +36,7 @@ defmodule YouCongressWeb.Router do
     get("/h/:hall/rss", QuoteFeedController, :hall)
     get("/p/:slug/rss", QuoteFeedController, :statement)
     get("/statements/rss", StatementFeedController, :index)
+    post("/reconsider/anonymous", GuestResponseController, :submit)
     get("/reconsider/:slug/thumbnail", ReconsiderController, :thumbnail)
   end
 
@@ -234,8 +235,15 @@ defmodule YouCongressWeb.Router do
     pipe_through([:browser])
 
     get("/reconsider/:slug", ReconsiderController, :redirect_to_creator)
-    live("/@:username/r/:slug", ReconsiderLive.Show, :show)
     live("/", LatestLive.Index, :index)
+  end
+
+  scope "/", YouCongressWeb do
+    pipe_through([:browser, YouCongressWeb.Plugs.ReconsiderSession])
+
+    live_session :reconsider do
+      live("/@:username/r/:slug", ReconsiderLive.Show, :show)
+    end
   end
 
   scope "/", YouCongressWeb do

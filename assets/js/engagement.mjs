@@ -67,6 +67,7 @@ function trackLink(event) {
 export function setupEngagement() {
   // Both the app and the production-only Plausible script are deferred.
   document.addEventListener("DOMContentLoaded", () => {
+    if (document.querySelector('#reconsider-page[data-draft-owner="guest"]')) return
     if (typeof window.plausible !== "function") return
 
     trackReadingTime()

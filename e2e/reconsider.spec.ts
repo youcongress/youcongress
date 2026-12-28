@@ -24,10 +24,7 @@ test('Spanish voting preserves a draft through verification, age and consent', a
   await expect(page.locator('#reconsider-page')).toHaveAttribute('lang', 'es');
   await expect(page.locator('input[name$="[before]"][value=against]')).toBeChecked();
   await page.locator('input[name$="[after]"][value=for]').locator('..').click();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const shortcut = page.getByRole('button', { name: 'Guardar mis votos' });
-  await shortcut.click();
-  await expect(page.locator('[data-go-save]')).toBeHidden();
+  await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator('#reconsider-progress')).toBeVisible();
   await verifyEmail(page, true);
   await expect(page.getByText('Antes de participar')).toBeVisible();
@@ -39,8 +36,19 @@ test('Spanish voting preserves a draft through verification, age and consent', a
   await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Ahora: A favor');
 });
 
-test('guest drafts remain local and cannot submit a Reconsider response', async ({ page, seed }) => {
+test('only completed choices go to the guest endpoint and comments stay local', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
+  const notice = page.locator('#guest-privacy');
+  await expect(notice).toContainText('Auto-counted when complete');
+  await expect(notice).toHaveCSS('font-size', '12px');
+  await expect(notice.getByRole('link')).toBeHidden();
+  await notice.locator('summary').click();
+  await expect(notice.getByRole('link')).toHaveAttribute('href', '/privacy-policy');
+  await notice.locator('summary').click();
+  const guestPosts: import('@playwright/test').Request[] = [];
+  page.on('request', req => {
+    if (req.url().endsWith('/reconsider/anonymous')) guestPosts.push(req);
+  });
   const progress = page.locator('#reconsider-progress');
   await expect(progress).toBeHidden();
   const before = page.locator(`input[name="response[answers][${seed.statement.id}][before]"][value=against]`);
@@ -49,26 +57,105 @@ test('guest drafts remain local and cannot submit a Reconsider response', async 
   await expect(progress.getByRole('button')).toBeHidden();
   const comment = page.locator(`#reconsider-comment-${seed.statement.id}`);
   await expect(comment).toBeHidden();
+  expect(guestPosts).toHaveLength(0);
   await page.locator(`input[name="response[answers][${seed.statement.id}][after]"][value=for]`).locator('..').click();
   await page.getByText('Explain why', { exact: true }).click();
   await comment.fill('My guest draft');
+  await expect(page.locator('#reconsider-results')).toBeVisible();
+  expect(guestPosts).toHaveLength(1);
+  const headers = await guestPosts[0].allHeaders();
+  expect(headers.cookie).toBeUndefined();
+  expect(headers.referer).toBeUndefined();
+  expect(guestPosts[0].postDataJSON().answers).toEqual({ [seed.statement.id]: { before: 'against', after: 'for' } });
   await page.reload();
   await expect(before).toBeChecked();
   await expect(comment).toBeVisible();
   await expect(comment).toHaveValue('My guest draft');
   await expect(progress).toContainText('1 of 1 answered');
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await progress.getByRole('button').click();
-  await expect(progress.locator('[data-go-save]')).toBeHidden();
-  await expect(page.locator('#reconsider-save')).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Your votes are ready!' })).toBeVisible();
+  await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
-  await expect(page.locator('#reconsider-results')).toHaveCount(0);
 
   await newVoter(page, seed.reconsiderPath);
   await expect(comment).toHaveValue('My guest draft');
   await expect(page.getByRole('button', { name: 'Save my response' })).toBeVisible();
   await expect(page.locator('#reconsider-results')).toHaveCount(0);
+});
+
+test('retry after a lost response reuses the same guest operation', async ({ page, seed }) => {
+  await live(page, seed.reconsiderPath);
+  const bodies: (string | null)[] = [];
+  await page.route('**/reconsider/anonymous', async route => {
+    bodies.push(route.request().postData());
+    if (bodies.length === 1) {
+      expect((await route.fetch()).ok()).toBeTruthy();
+      await route.abort('failed');
+    } else {
+      await route.continue();
+    }
+  });
+  await page.locator('input[name$="[before]"][value=against]').locator('..').click();
+  await page.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await page.locator('[data-guest-retry]').click();
+  await expect(page.locator('#reconsider-results')).toBeVisible();
+  expect(bodies).toEqual([bodies[0], bodies[0]]);
+  await expect(page.locator('[data-guest-remove]')).toBeVisible();
+});
+
+test('blocked storage keeps guest votes local and leaves sign-in available', async ({ page, seed }) => {
+  await page.addInitScript(() => {
+    const store = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('reconsider-receipt:')) throw new DOMException('Blocked', 'SecurityError');
+      store.call(this, key, value);
+    };
+  });
+  let posted = false;
+  page.on('request', req => {
+    if (req.url().endsWith('/reconsider/anonymous')) posted = true;
+  });
+  await live(page, seed.reconsiderPath);
+  await page.locator('input[name$="[before]"][value=against]').locator('..').click();
+  await page.locator('input[name$="[after]"][value=for]').locator('..').click();
+  await expect(page.locator('[data-guest-error]')).toContainText('Enable browser storage');
+  await page.locator('#reconsider-email-form input[type=email]').fill('guest@example.test');
+  expect(posted).toBeFalsy();
+});
+
+test('anonymous answers survive reload, can be edited and removed, and stay in this browser', async ({ page, seed, browser }) => {
+  await live(page, seed.reconsiderPath);
+  const before = page.locator('input[name$="[before]"][value=against]');
+  const after = page.locator('input[name$="[after]"][value=for]');
+  const result = page.locator('#reconsider-results');
+  await expect(page.locator('#reconsider-auth input[type=checkbox]')).toHaveCount(0);
+  await before.locator('..').click();
+  await expect(result).toHaveCount(0);
+  await after.locator('..').click();
+  await expect(result).toContainText('Small groups');
+  await expect(page.locator('#reconsider-auth')).toContainText('Your anonymous votes have been counted.');
+  await live(page, seed.reconsiderPath);
+  await expect(result).toBeVisible();
+  await expect(before).toBeChecked();
+  await expect(after).toBeChecked();
+  const other = await browser.newPage();
+  try {
+    await live(other, seed.reconsiderPath);
+    await expect(other.locator('#reconsider-form')).toBeVisible();
+    await expect(other.locator('#reconsider-results')).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+  const saved = page.waitForResponse(r => r.url().endsWith('/reconsider/anonymous') && r.request().postDataJSON().action === 'save');
+  await page.locator('input[name$="[after]"][value=abstain]').locator('..').click();
+  expect((await saved).ok()).toBeTruthy();
+  await expect(page.locator('[data-guest-remove]')).toBeVisible();
+  await live(page, seed.reconsiderPath);
+  await expect(result).toBeVisible();
+  await expect(page.locator('input[name$="[after]"][value=abstain]')).toBeChecked();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-guest-remove]').click();
+  await expect(result).toHaveCount(0);
+  await live(page, seed.reconsiderPath);
+  await expect(page.locator('#reconsider-form input[type=radio]:checked')).toHaveCount(0);
 });
 
 test('a guest Reconsider draft saves after email signup and voting consent', async ({ page, seed }) => {
@@ -86,6 +173,7 @@ test('a guest Reconsider draft saves after email signup and voting consent', asy
   await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Now: For');
   await expect(page.locator('#delegation-results')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('reconsider-receipt:')))).toEqual([]);
   await expect(page.locator('#reconsider-public-opinions li').filter({ hasText: comment })).toContainText('For');
   await expect(page.getByRole('button', { name: 'Save my response' })).toHaveCount(0);
 });

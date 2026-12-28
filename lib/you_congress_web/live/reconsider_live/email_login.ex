@@ -159,6 +159,7 @@ defmodule YouCongressWeb.ReconsiderLive.EmailLogin do
             <div
               :if={@site_key}
               id="reconsider-turnstile"
+              data-load-on-email
               data-sitekey={@site_key}
               phx-hook="Turnstile"
               phx-update="ignore"

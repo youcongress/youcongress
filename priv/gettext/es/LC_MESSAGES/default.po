@@ -9,14 +9,80 @@ msgstr "Guarda tus votos"
 msgid "Your votes are ready!"
 msgstr "¡Tus votos están listos!"
 
-msgid "Sign in and enable voting to count your votes and compare them with the group."
-msgstr "Inicia sesión y activa la votación para que tus votos cuenten y puedas compararlos con los del grupo."
+msgid "All participants"
+msgstr "Todos los participantes"
 
-msgid "Votes are private unless you add a comment. A comment makes that vote public under your name."
-msgstr "Tus votos son privados. Si añades un comentario, tanto el comentario como ese voto se publicarán con tu nombre."
+msgid "Anonymous"
+msgstr "Anónimos"
 
-msgid "We save your answers, which may reveal political opinions."
-msgstr "Guardamos tus respuestas, que pueden revelar opiniones políticas."
+msgid "Email verified"
+msgstr "Correo verificado"
+
+msgid "Phone verified"
+msgstr "Teléfono verificado"
+
+msgid "Unverified accounts"
+msgstr "Cuentas sin verificar"
+
+msgid "Filter participants"
+msgstr "Filtrar participantes"
+
+msgid "This receipt has expired or was already used. No new vote was recorded."
+msgstr "Este recibo ha caducado o ya se ha utilizado. No se ha registrado ningún voto nuevo."
+
+msgid "Could not confirm your anonymous vote. Retry before signing in."
+msgstr "No se ha podido confirmar tu voto anónimo. Vuelve a intentarlo antes de iniciar sesión."
+
+msgid "Enable browser storage to count your answers anonymously, or sign in."
+msgstr "Activa el almacenamiento del navegador para que se cuenten tus respuestas anónimas o inicia sesión."
+
+msgid "This browser has an anonymous response. Moving it updates your private votes. If you already responded, your account answers stay unchanged and the anonymous copy is removed."
+msgstr "Hay una respuesta anónima en este navegador. Al vincularla se actualizarán tus votos privados. Si ya has respondido con tu cuenta, se conservarán esas respuestas y se eliminará la copia anónima."
+
+msgid "18+ · Auto-counted when complete · Visible in this browser for 30 days"
+msgstr "18+ · Recuento automático al terminar · Respuestas visibles en este navegador durante 30 días"
+
+msgid "Data controller"
+msgstr "Responsable del tratamiento"
+
+msgid "Privacy and your rights"
+msgstr "Privacidad y tus derechos"
+
+msgid "Answers may reveal political opinions. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
+msgstr "Las respuestas pueden revelar opiniones políticas. Conservamos los totales y guardamos un recibo cifrado en este navegador. Con él puedes ver, cambiar o eliminar tu aportación. Si el recibo caduca o lo borras, tu aportación seguirá en el total."
+
+msgid "Counting your answers…"
+msgstr "Contando tus respuestas…"
+
+msgid "Retry"
+msgstr "Volver a intentarlo"
+
+msgid "Save to your account (optional)"
+msgstr "Guardar en tu cuenta (opcional)"
+
+msgid "Your anonymous votes have been counted."
+msgstr "Tus votos anónimos ya cuentan."
+
+msgid "Sign in here to move these votes to your account after age confirmation and voting consent. Comments will be published with your name and vote."
+msgstr "Inicia sesión aquí para vincular estos votos a tu cuenta tras confirmar tu edad y dar tu consentimiento para votar. Los comentarios se publicarán con tu nombre y tu voto."
+
+msgid "Counted anonymously"
+msgstr "Contado de forma anónima"
+
+msgid "See results ↓"
+msgstr "Ver resultados ↓"
+
+msgid "Results update in batches of at least 10 participants. Small groups and answer counts are hidden for privacy."
+msgstr "Los resultados se actualizan en bloques de al menos 10 participantes. Para proteger la privacidad, se ocultan los grupos pequeños y las respuestas poco frecuentes."
+
+msgid "Enable voting to link this response"
+msgstr "Activa la votación para vincular esta respuesta"
+
+msgid "Link this response to my account"
+msgstr "Vincular esta respuesta a mi cuenta"
+
+msgid "Remove this anonymous response?"
+msgstr "¿Eliminar esta respuesta anónima?"
 
 msgid "Privacy policy"
 msgstr "Política de privacidad"
@@ -264,11 +330,11 @@ msgstr "Introduce el código de seis cifras enviado a %{email}. Caduca en 10 min
 msgid "Did this %{content} change your mind? Record your before and now positions."
 msgstr "¿Te ha hecho cambiar de opinión este %{content}? Indica qué pensabas antes y qué piensas ahora."
 
-msgid "of %{count} authenticated participant says they changed at least one position."
-msgstr "de %{count} participante con sesión iniciada afirma haber cambiado de opinión al menos una vez."
+msgid "of %{count} participant says they changed at least one position."
+msgstr "de %{count} participante afirma haber cambiado de opinión al menos una vez."
 
-msgid "of %{count} authenticated participants say they changed at least one position."
-msgstr "de %{count} participantes con sesión iniciada afirman haber cambiado de opinión al menos una vez."
+msgid "of %{count} participants say they changed at least one position."
+msgstr "de %{count} participantes afirman haber cambiado de opinión al menos una vez."
 
 msgid "I consent to YouCongress recording my private votes, Reconsider answers and My Council delegations. These choices may reveal my political opinions. YouCongress uses them to calculate delegated votes, tally results and compare before-and-after answers. I can withdraw consent in Settings."
 msgstr "Doy mi consentimiento para que YouCongress registre mis votos privados, mis respuestas de Reconsider y mis delegaciones en Mi Consejo. Estas decisiones pueden revelar mis opiniones políticas. YouCongress las utiliza para calcular los votos delegados, contar los resultados y comparar las respuestas de antes y después. Puedo retirar mi consentimiento en Ajustes."

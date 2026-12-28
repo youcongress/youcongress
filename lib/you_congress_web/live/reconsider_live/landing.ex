@@ -89,7 +89,7 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
             </span>
             <h3 class="mt-4 text-lg font-semibold text-gray-900">See the shared result</h3>
             <p class="mt-2 text-sm leading-6 text-gray-600">
-              See how many people changed their minds and compare every before-to-now combination.
+              See how many people changed their minds. Results update in batches of at least ten. Small groups and rare answers are hidden.
             </p>
           </article>
         </div>
@@ -97,8 +97,8 @@ defmodule YouCongressWeb.ReconsiderLive.Landing do
         <div class="mt-6 rounded-xl border border-indigo-100 bg-indigo-50 p-5 text-center">
           <h3 class="font-semibold text-gray-900">Connected to the rest of YouCongress</h3>
           <p class="mx-auto mt-2 max-w-3xl text-sm leading-6 text-gray-600">
-            Each participant’s “now” positions become their regular YouCongress votes. The before-and-after record
-            stays attached to this Reconsider page.
+            Guest answers count automatically toward group totals. Participants who save to an account
+            also update their private YouCongress votes. Existing public votes stay unchanged unless they post a comment.
           </p>
         </div>
       </section>

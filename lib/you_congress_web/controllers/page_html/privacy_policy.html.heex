@@ -1,6 +1,6 @@
 <div class="container">
   <h1 class="text-xl">Privacy Policy</h1>
-  <p>Last updated: 2026/12/05</p>
+  <p>Last updated: 2026/12/28</p>
 
   <p class="pt-6"><b>Who is responsible for your data?</b></p>
   <p>
@@ -19,8 +19,7 @@
 
   <p class="pt-6"><b>Adults-only participation</b></p>
   <p>
-    Account participation is currently limited to people aged 18 or over. We record when you
-    confirm this, not your date of birth or an identity document. This self-declaration is separate
+    Participation is for adults aged 18 or over. Guest Reconsider questionnaires display this limit without asking for confirmation. For accounts, we record when you confirm your age. We do not request your date of birth or an identity document. This self-declaration is separate
     from consent to process opinions. You can still browse public content without signing in.
     If you believe an account belongs to a minor, contact support@youcongress.org.
   </p>
@@ -44,13 +43,24 @@
       ideology or target advertising.
     </li>
     <li>
-      <b>Reconsider.</b> We collect your selected before and current responses for each statement,
-      the Reconsider page and statements concerned, and submission time.
-      The completed response is linked to your account to prevent duplicates. Your current response
-      also updates your private YouCongress vote, unless you already have a public vote on that
-      statement. Adding a comment publishes it and your current vote under your name.
-      Earlier versions also allowed participants to select delegates. We show Reconsider results as aggregate counts
-      and do not publish a list of individual Reconsider responses.
+      <b>Reconsider.</b> As a guest, completing the last answer automatically sends your
+      before-and-after choices to our server for counting, without account cookies or comments.
+      These choices may reveal political opinions. We add them to page totals without creating
+      a user or keeping individual guest response rows. Edits replace your contribution.
+      To prevent duplicate operations we keep separate one-use codes without page, account or
+      answer fields. Daily cleanup removes them after two days for retries and 32 days for used receipts.
+      Results include everyone by default. We publish updates in batches of at least ten
+      participants and hide small groups and answer counts. Where available, filters separate
+      guests and account holders by verification status, with phone taking precedence over email.
+      Published results can lag behind edits, removals and transfers.
+    </li>
+    <li>
+      <b>Saving to an account.</b> Signing in through the questionnaire moves your contribution
+      to your account once you have confirmed your age and consented to voting. We use the
+      browser receipt to subtract the guest contribution once. If you have already answered with
+      your account, we keep the account response. We store account answers, statement and page
+      references, and the submission time. Your current answer updates your private vote unless
+      you already have a public vote. Saving a comment publishes it and your current vote under your name.
     </li>
     <li>
       <b>Public-source author profiles and quotes.</b> We process names, public profile details,
@@ -77,7 +87,7 @@
     on consent. Withdrawal does not make earlier lawful processing unlawful.
   </p>
   <p>
-    Before collecting new private votes, Reconsider responses or My Council delegation choices,
+    Before collecting new private votes, account-linked Reconsider responses or My Council delegation choices,
     we ask you to enable voting with
     explicit consent. This choice is separate from signup, age confirmation and public posting.
     We record the consent wording, version and time, and any withdrawal, to demonstrate your choice.
@@ -119,10 +129,19 @@
     continuity, and protection against abuse. These do not require analytics consent.
   </p>
   <p>
-    Reconsider keeps draft answers and comments in your browser tab's session
-    storage so you can make choices before signing in and keep them through sign-in and consent.
-    Before voting is enabled, these draft choices are not sent to YouCongress. Drafts are cleared after successful submission and
-    discarded when reopened after 24 hours. Closing the tab normally clears its session storage.
+    For guest Reconsider submissions, this browser keeps an encrypted receipt in local storage
+    valid for 30 days from the last submission or edit. Anyone using this browser can view, edit,
+    link or remove your answers during that time. To subtract your contribution, select
+    “Remove my response” on that questionnaire. Clearing storage or losing the receipt leaves
+    the contribution in the totals. Without the receipt we cannot isolate it or prevent another
+    browser from counting a separate contribution. The browser discards expired receipts on the
+    next visit to that questionnaire.
+  </p>
+  <p>
+    Tab session storage keeps draft answers and comments through sign-in and voting consent.
+    Drafts are cleared after successful account submission or removal and discarded when reopened
+    after 24 hours. An unconfirmed submission can be retried in that tab for ten minutes.
+    Closing the tab normally clears session storage.
   </p>
   <p>
     Reconsider page managers can see aggregate counts of visits, starts, completed questionnaires,
@@ -130,7 +149,7 @@
     answers, names, email addresses, or visitor identifiers.
   </p>
   <p>
-    We use Plausible Analytics for aggregate audience measurement. The standard Plausible service
+    Guest Reconsider questionnaires do not load Plausible. Elsewhere we use Plausible Analytics for aggregate audience measurement. The standard Plausible service
     does not use cookies, local storage, or persistent cross-site identifiers. When its script loads,
     your browser sends ordinary connection information, including an IP address and user-agent, to
     Plausible. Plausible states that it does not store raw IP addresses: it uses the IP address and
@@ -141,7 +160,7 @@
   </p>
   <p>
     We count when a content page has been visible and focused for ten seconds, when someone
-    opens a source or requests a CSV download, and when a vote, Council delegation or Reconsider
+    opens a source or requests a CSV download, and when a vote, Council delegation or account-linked Reconsider
     response is saved. These events include the page address. We send only the action name
     as event data, without account identifiers, answers, comments or delegate choices.
   </p>
@@ -157,8 +176,10 @@
     including IP address, browser type and version, pages visited, date and time, and technical
     request information. We use it to deliver and secure the Site, prevent abuse, and investigate
     errors. Technical logs are needed for those operational and security purposes, rather than as
-    a permanent record of your activity. Rate-limit identifiers are SHA-256 hashed before storage
-    and retained for up to 7 days.
+    a permanent record of your activity. The guest Reconsider endpoint limits abuse using a keyed digest of the IP
+    address, page and action in server memory. The key and counters rotate every ten minutes.
+    This does not prevent hosting infrastructure from processing IP addresses. Other rate-limit
+    identifiers are SHA-256 hashed before storage and retained for up to 7 days.
   </p>
 
   <p class="pt-6"><b>Service providers and external content</b></p>

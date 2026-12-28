@@ -1,14 +1,17 @@
+import GuestResponse from './reconsider_guest'
+
 const answerSelector = '#reconsider-form input[type="radio"]'
 const commentSelector = '#reconsider-form textarea[data-reconsider-comment]'
 const maxAge = 24 * 60 * 60 * 1000
 
-// Drafts stay in this tab, including across authentication redirects. Never
-// push them to LiveView before the existing account consent flow completes.
+// Incomplete drafts and comments stay in the tab through authentication.
+// Only complete before/after pairs go to the sessionless guest endpoint.
 export default {
   mounted() {
     this.key = this.el.dataset.draftKey
     this.owner = this.el.dataset.draftOwner
     this.counted = new Set()
+    this.guest = new GuestResponse(this)
     this.saveObserver = new IntersectionObserver(([entry]) => {
       if (entry.target !== this.saveSection) return
       this.saveVisible = entry.intersectionRatio >= 0.3
@@ -41,7 +44,10 @@ export default {
         this.answers[event.target.name] = event.target.value
         const ready = this.updateAnswers()
         this.count('started')
-        if (ready) this.count('completed')
+        if (ready) {
+          this.count('completed')
+          if (this.owner === 'guest') this.guest.save()
+        }
       } else {
         return
       }
@@ -54,6 +60,11 @@ export default {
       }
     }
     this.onSubmit = event => {
+      if (event.target.id === 'reconsider-form') {
+        const input = event.target.elements.namedItem('response[receipt]')
+        this.guest.submittedReceipt = this.guest.receipt
+        if (input) input.value = this.guest.submittedReceipt || ''
+      }
       if (event.target.id === 'reconsider-email-form') this.count('sign_in')
       if (event.target.id === 'reconsider-code-form') {
         this.saveOnReturn = true
@@ -65,8 +76,11 @@ export default {
       }
     }
     this.onClick = event => {
+      if (event.target.closest('[data-guest-retry]')) this.guest.retry?.()
+      if (event.target.closest('[data-guest-remove]')) this.guest.remove()
+      if (event.target.closest('[data-claim-guest]')) this.guest.claim()
       if (event.target.closest('[data-go-save]')) {
-        const save = this.el.querySelector('#reconsider-save')
+        const save = this.el.querySelector('#reconsider-results') || this.el.querySelector('#reconsider-save')
         save.focus({ preventScroll: true })
         save.scrollIntoView({ block: 'center' })
       }
@@ -81,14 +95,18 @@ export default {
     this.el.addEventListener('input', this.onComment)
     this.el.addEventListener('submit', this.onSubmit, true)
     this.el.addEventListener('click', this.onClick)
+    this.pendingTransfer = this.saveOnReturn && this.guest.receipt
     this.updated()
     this.el.querySelectorAll(commentSelector).forEach(input => {
       if (input.value.trim()) input.closest('details').open = true
     })
+    this.guest.restore()
     this.resumeDraft()
   },
 
   updated() {
+    this.countedGuest = this.el.dataset.guestCounted === 'true'
+    this.guest.sync()
     const section = this.el.querySelector('#reconsider-save')
     if (section !== this.saveSection) {
       this.saveObserver.disconnect()
@@ -140,11 +158,6 @@ export default {
       ready = answered === questions.length
       this.ready = ready
       this.updateShortcut()
-      const title = this.el.querySelector('[data-save-title]')
-      if (title) {
-        title.hidden = ready
-        this.el.querySelector('[data-ready-title]').hidden = !ready
-      }
     }
 
     this.el.querySelectorAll('[data-reconsider-comment-field]').forEach(field => {
@@ -161,14 +174,16 @@ export default {
       window.history.replaceState(window.history.state, '', url)
     }
 
-    const shouldSave = returning && this.saveOnReturn
-    if (shouldSave) {
+    const shouldSave = returning && (this.saveOnReturn || this.pendingTransfer)
+    if (shouldSave && this.saveOnReturn) {
       this.saveOnReturn = false
       this.saveDraft()
     }
 
     const form = this.el.querySelector('form#reconsider-form[phx-submit]')
-    if (shouldSave && form?.checkValidity()) form.requestSubmit()
+    if (!shouldSave) return
+    if (form?.checkValidity()) form.requestSubmit()
+    else if (this.guest.receipt) this.guest.claim()
   },
 
   saveDraft() {
@@ -184,6 +199,7 @@ export default {
   },
 
   destroyed() {
+    this.guest.destroy()
     this.saveObserver.disconnect()
     this.el.removeEventListener('change', this.onChange)
     this.el.removeEventListener('input', this.onComment)

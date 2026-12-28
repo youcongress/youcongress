@@ -4,6 +4,8 @@ Owner: Hector Perez Arenas, Madrid, Spain. Contact: support@youcongress.org, mon
 
 The technical controls below are part of remediation, not a completed GDPR sign-off. The controller must resolve the open decisions and verify provider settings before making a compliance claim. Keep completed request logs, contracts, incident evidence and identifiable assessment records in restricted storage, not this public repository.
 
+See the [guest Reconsider privacy review](reconsider-privacy.md) for the proposed automatic guest flow, retention and remaining decisions.
+
 ## Implemented controls
 
 - Council evaluation and discovery exclude votes without public comments or sources. Migration `20261204120000` invalidates old decisions and queues rebuilding. The deployment of commit `448e8097` succeeded. Hector reports that the earlier issue exposed no data; this is a controller report, not an independent production audit. Completion of the queued rebuild has not been independently verified.

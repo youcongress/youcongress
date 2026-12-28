@@ -2,7 +2,7 @@ defmodule YouCongress.Reconsiderations do
   @moduledoc """
   Creator-led before-and-after voting experiences.
 
-  A participant's current position continues to live in `votes`. This context stores the
+  A signed-in participant's current position continues to live in `votes`. This context stores the
   self-reported before/after pair used for campaign results.
   """
 
@@ -19,6 +19,7 @@ defmodule YouCongress.Reconsiderations do
   alias YouCongress.Reconsiderations.{
     Delegate,
     DelegateSelection,
+    Guest,
     PublicOpinions,
     Reconsideration,
     ReconsiderationStatement,
@@ -204,6 +205,26 @@ defmodule YouCongress.Reconsiderations do
       "reconsideration_url" => Endpoint.url() <> "/@#{creator.username}/r/#{reconsideration.slug}"
     })
     |> Oban.insert!()
+  end
+
+  # Only an explicit account save may redeem the local receipt. The consent lock
+  # protects the whole transfer, including an existing account's duplicate.
+  def claim_anonymous(page, %User{} = user, receipt, responses) do
+    YouCongress.Privacy.VotingConsent.with_consent(user, fn ->
+      owner = Repo.get!(User, user.id)
+
+      unless YouCongress.Accounts.adult_confirmed?(owner) and
+               YouCongress.Accounts.sign_up_complete?(owner),
+             do: Repo.rollback(:account_incomplete)
+
+      original = Guest.take!(page.id, receipt)
+
+      if participated?(page.id, owner.author_id) do
+        {:ok, :kept_account}
+      else
+        do_submit_response(page, owner, responses || original, [], nil, [])
+      end
+    end)
   end
 
   def submit_response(
@@ -572,30 +593,68 @@ defmodule YouCongress.Reconsiderations do
     )
   end
 
-  def stats(%Reconsideration{} = reconsideration) do
+  @segments ~w(all anonymous email phone unverified)
+  def segments, do: @segments
+
+  # Group first so that changing two answers still counts as one person changing their mind.
+  defp participants(base) do
+    from r in base,
+      left_join: u in User,
+      on: u.author_id == r.author_id,
+      group_by: r.author_id,
+      select: %{
+        author_id: r.author_id,
+        segment:
+          fragment(
+            """
+            CASE WHEN MAX(?) IS NOT NULL THEN 'phone'
+                 WHEN MAX(?) IS NOT NULL THEN 'email'
+                 ELSE 'unverified' END
+            """,
+            u.phone_number_confirmed_at,
+            u.email_confirmed_at
+          ),
+        changed: fragment("bool_or(? <> ?)", r.before_answer, r.after_answer)
+      }
+  end
+
+  defp participant_totals(participants) do
+    from(p in subquery(participants),
+      group_by: p.segment,
+      select: {p.segment, count(), filter(count(), p.changed)}
+    )
+    |> Repo.all()
+    |> Enum.reduce({%{"all" => 0}, %{"all" => 0}}, fn {segment, total, changed},
+                                                      {totals, changes} ->
+      {totals |> Map.put(segment, total) |> Map.update!("all", &(&1 + total)),
+       changes |> Map.put(segment, changed) |> Map.update!("all", &(&1 + changed))}
+    end)
+  end
+
+  defp include_guests(values, 0), do: values
+
+  defp include_guests(values, n),
+    do: values |> Map.put("anonymous", n) |> Map.update!("all", &(&1 + n))
+
+  defp segment_query(base, _, "all"), do: base
+  defp segment_query(base, _, "anonymous"), do: where(base, [r], is_nil(r.author_id))
+
+  defp segment_query(base, participants, segment) do
+    authors = from p in subquery(participants), where: p.segment == ^segment, select: p.author_id
+    where(base, [r], r.author_id in subquery(authors))
+  end
+
+  def stats(%Reconsideration{} = reconsideration, segment \\ "all") when segment in @segments do
     base = from r in Response, where: r.reconsideration_id == ^reconsideration.id
-
-    total_participants =
-      base
-      |> select([r], count(r.author_id, :distinct))
-      |> Repo.one()
-
-    changed_participants =
-      base
-      |> where([r], r.before_answer != r.after_answer)
-      |> select([r], count(r.author_id, :distinct))
-      |> Repo.one()
-
-    per_statement =
-      base
-      |> group_by([r], r.statement_id)
-      |> select([r], %{
-        statement_id: r.statement_id,
-        total: count(r.id),
-        changed: filter(count(r.id), r.before_answer != r.after_answer)
-      })
-      |> Repo.all()
-      |> Map.new(&{&1.statement_id, &1})
+    participants = participants(base)
+    {counts, changes} = participant_totals(participants)
+    guests = Guest.counters(reconsideration.id)
+    counts = include_guests(counts, Map.get(guests, "total", 0))
+    changes = include_guests(changes, Map.get(guests, "changed", 0))
+    guests = if segment in ["all", "anonymous"], do: guests, else: %{}
+    total_participants = Map.get(counts, segment, 0)
+    changed_participants = Map.get(changes, segment, 0)
+    base = segment_query(base, participants, segment)
 
     transitions_by_statement =
       base
@@ -612,6 +671,10 @@ defmodule YouCongress.Reconsiderations do
     delegate_counts =
       DelegateSelection
       |> where([selection], selection.reconsideration_id == ^reconsideration.id)
+      |> where(
+        [selection],
+        selection.participant_author_id in subquery(select(base, [r], r.author_id))
+      )
       |> group_by([selection], selection.delegate_author_id)
       |> select([selection], {selection.delegate_author_id, count(selection.id)})
       |> Repo.all()
@@ -619,21 +682,33 @@ defmodule YouCongress.Reconsiderations do
 
     statement_stats =
       Enum.map(reconsideration.reconsideration_statements, fn item ->
-        counts = Map.get(per_statement, item.statement_id, %{total: 0, changed: 0})
+        transitions =
+          Guest.transitions(guests, item.statement_id) ++
+            Map.get(transitions_by_statement, item.statement_id, [])
+
+        total = Enum.sum_by(transitions, & &1.count)
+
+        changed =
+          transitions
+          |> Enum.reject(&(&1.before_answer == &1.after_answer))
+          |> Enum.sum_by(& &1.count)
 
         transitions =
-          transitions_by_statement
-          |> Map.get(item.statement_id, [])
-          |> Enum.map(&Map.put(&1, :percent, percent(&1.count, counts.total)))
+          transitions
+          |> Enum.group_by(&{&1.before_answer, &1.after_answer})
+          |> Enum.map(fn {_, [row | _] = rows} ->
+            n = Enum.sum_by(rows, & &1.count)
+            Map.merge(row, %{count: n, percent: percent(n, total)})
+          end)
           |> Enum.sort_by(&transition_sort_key/1)
 
         %{
           statement_id: item.statement_id,
           title: item.statement_title,
-          total: counts.total,
-          changed: counts.changed,
-          unchanged: counts.total - counts.changed,
-          changed_percent: percent(counts.changed, counts.total),
+          total: total,
+          changed: changed,
+          unchanged: total - changed,
+          changed_percent: percent(changed, total),
           transitions: transitions
         }
       end)
@@ -641,6 +716,8 @@ defmodule YouCongress.Reconsiderations do
     delegate_rows = delegate_stats(reconsideration, delegate_counts, total_participants)
 
     %{
+      segment: segment,
+      counts: counts,
       total_participants: total_participants,
       changed_participants: changed_participants,
       unchanged_participants: total_participants - changed_participants,
@@ -869,7 +946,7 @@ defmodule YouCongress.Reconsiderations do
   defp validate_response_statements(responses, statement_ids) do
     response_ids = responses |> MapSet.new(&elem(&1, 0))
 
-    if response_ids == MapSet.new(statement_ids),
+    if length(responses) == length(statement_ids) and response_ids == MapSet.new(statement_ids),
       do: :ok,
       else: {:error, :incomplete_answers}
   end

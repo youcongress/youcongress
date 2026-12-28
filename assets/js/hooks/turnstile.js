@@ -12,6 +12,16 @@ const Turnstile = {
       }
     });
 
+    const email = this.el.hasAttribute("data-load-on-email") &&
+      this.el.closest("form")?.querySelector('input[type="email"]');
+    if (email && email !== document.activeElement) {
+      email.addEventListener("focus", () => this.loadWidget(siteKey), { once: true });
+    } else {
+      this.loadWidget(siteKey);
+    }
+  },
+
+  loadWidget(siteKey) {
     if (!window.turnstile) {
       const script = document.createElement("script");
       script.src =
@@ -25,6 +35,7 @@ const Turnstile = {
   },
 
   renderWidget(siteKey) {
+    if (!this.el.isConnected) return;
     this.widgetId = window.turnstile.render(this.el, {
       sitekey: siteKey,
       callback: (token) => {
