@@ -42,18 +42,20 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     }
   end
 
-  test "Spanish questions default to Spanish with an English override", %{conn: conn} = context do
+  test "Reconsider stays in English for Spanish titles and legacy language links",
+       %{conn: conn} = context do
     Repo.update!(Ecto.Changeset.change(context.reconsideration, title: "¿Es consciente la IA?"))
     [item] = context.reconsideration.reconsideration_statements
     Repo.update!(Ecto.Changeset.change(item, statement_title: "AI might become conscious"))
 
-    {:ok, view, _} = live(conn, reconsideration_path(context))
-    assert has_element?(view, "#reconsider-page[lang=es]", "La IA podría llegar a ser consciente")
-    assert has_element?(view, "#reconsider-auth", "Continuar con Google")
-    assert has_element?(view, "#reconsider-email-form", "Enviarme un código")
-    assert has_element?(view, "#reconsider-language", "English")
-    {:ok, view, _} = live(conn, reconsideration_path(context) <> "?lang=en")
-    assert has_element?(view, "#reconsider-page[lang=en]", "AI might become conscious")
+    for suffix <- ["", "?lang=es", "?lang=en"] do
+      {:ok, view, _} = live(conn, reconsideration_path(context) <> suffix)
+      assert has_element?(view, "#reconsider-page[lang=en] h1", "¿Es consciente la IA?")
+      assert has_element?(view, "#reconsider-form", "AI might become conscious")
+      assert has_element?(view, "#reconsider-email-form", "Email me a code")
+      refute has_element?(view, "#reconsider-language")
+      refute has_element?(view, "#reconsider-page a[href*='lang=']")
+    end
   end
 
   test "the signed-in submission route still requires authentication and consent",

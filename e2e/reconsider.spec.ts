@@ -1,39 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, live, logIn, newVoter, confirmAge, emailCode } from './support/fixtures';
 
-async function verifyEmail(page: import('@playwright/test').Page, spanish = false) {
+async function verifyEmail(page: import('@playwright/test').Page) {
   const email = `e2e-${randomUUID()}@example.test`;
   await page.locator('#reconsider-email-form input[type=email]').fill(email);
-  await page.getByRole('button', { name: spanish ? 'Enviarme un código' : 'Email me a code' }).click();
+  await page.getByRole('button', { name: 'Email me a code' }).click();
   const codeInput = page.locator('#reconsider-code');
   await expect(codeInput).toBeVisible();
   const code = await emailCode(email);
-  const submit = page.getByRole('button', { name: spanish ? 'Verificar y continuar' : 'Verify and continue' });
+  const submit = page.getByRole('button', { name: 'Verify and continue' });
   await codeInput.fill(code === '000000' ? '111111' : '000000');
   await submit.click();
-  await expect(page.getByText(spanish ? 'Código incorrecto. Inténtalo de nuevo.' : 'Incorrect code. Try again.')).toBeVisible();
+  await expect(page.getByText('Incorrect code. Try again.')).toBeVisible();
   await codeInput.fill(code);
   await submit.click();
 }
 
-test('Spanish voting preserves a draft through verification, age and consent', async ({ page, seed }) => {
+test('legacy Spanish links preserve drafts and keep voting and signup in English', async ({ page, seed }) => {
   await live(page, seed.reconsiderPath);
   await page.locator('input[name$="[before]"][value=against]').locator('..').click();
-  await page.locator('#reconsider-language').click();
-  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
-  await expect(page.locator('#reconsider-page')).toHaveAttribute('lang', 'es');
+  await live(page, seed.reconsiderPath + '?lang=es');
+  await expect(page.locator('#reconsider-language')).toHaveCount(0);
+  await expect(page.locator('#reconsider-page')).toHaveAttribute('lang', 'en');
   await expect(page.locator('input[name$="[before]"][value=against]')).toBeChecked();
   await page.locator('input[name$="[after]"][value=for]').locator('..').click();
   await expect(page.locator('#reconsider-results')).toBeVisible();
   await expect(page.locator('#reconsider-progress')).toBeVisible();
-  await verifyEmail(page, true);
-  await expect(page.getByText('Antes de participar')).toBeVisible();
-  await page.getByLabel('Tengo 18 años o más.').check();
-  await page.getByLabel(/Doy mi consentimiento/).check();
-  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
-  await expect(page).toHaveURL(seed.reconsiderPath + '?lang=es');
-  await expect(page.locator('#reconsider-results')).toContainText('Tus votos ya cuentan.');
-  await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Ahora: A favor');
+  await verifyEmail(page);
+  await confirmAge(page, true);
+  await expect(page).toHaveURL(seed.reconsiderPath);
+  await expect(page.locator('#reconsider-results')).toContainText('Your votes have been counted.');
+  await expect(page.locator(`#your-response-${seed.statement.id}`)).toContainText('Now: For');
 });
 
 test('only completed choices go to the guest endpoint and comments stay local', async ({ page, seed }) => {

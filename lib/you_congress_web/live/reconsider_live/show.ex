@@ -14,7 +14,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   @answers [:for, :abstain, :against]
   @empty_response_params %{"answers" => %{}}
   @impl true
-  def mount(%{"username" => username, "slug" => slug} = params, session, socket) do
+  def mount(%{"username" => username, "slug" => slug}, session, socket) do
+    Gettext.put_locale(YouCongressWeb.Gettext, "en")
+
     current_user = assign_current_user(socket, session["user_token"]).assigns.current_user
 
     reconsideration =
@@ -23,12 +25,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     return_to =
       ~p"/@#{reconsideration.creator.username}/r/#{reconsideration.slug}"
 
-    locale = page_locale(params["lang"], reconsideration.title)
-    Gettext.put_locale(YouCongressWeb.Gettext, locale)
-    language_path = return_to <> if(locale == "es", do: "?lang=en", else: "?lang=es")
-    explicit = params["lang"] in ["en", "es"] or locale == "es"
-    return_to = if explicit, do: return_to <> "?lang=" <> locale, else: return_to
-    save_path = return_to <> if(explicit, do: "&", else: "?") <> "save_draft=true"
+    save_path = return_to <> "?save_draft=true"
     draft_consent_path = ~p"/account/voting?#{%{return_to: save_path}}"
 
     socket =
@@ -39,8 +36,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       |> assign(:reconsideration, reconsideration)
       |> assign(:can_manage_reconsideration, manager?(current_user, reconsideration))
       |> assign(:return_to, return_to)
-      |> assign(:locale, locale)
-      |> assign(:language_path, language_path)
       |> assign(:draft_consent_path, draft_consent_path)
       |> assign(:answers, @answers)
       |> assign(:form_params, @empty_response_params)
@@ -413,12 +408,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     gettext("Add a link or button to this page in your article.")
   end
 
-  defp page_locale(lang, _) when lang in ["en", "es"], do: lang
-
-  defp page_locale(_, title) do
-    if String.starts_with?(String.trim_leading(title), ["¿", "¡"]), do: "es", else: "en"
-  end
-
   defp default_description(reconsideration) do
     gettext("Did this %{content} change your mind? Record your before and now positions.",
       content: content_label(reconsideration)
@@ -438,7 +427,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     ~H"""
     <div
       id="reconsider-page"
-      lang={@locale}
+      lang="en"
       phx-hook="ReconsiderDraft"
       data-draft-key={"reconsider-draft:#{@reconsideration.id}"}
       data-completed={to_string(@completed)}
@@ -516,15 +505,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         </p>
       </details>
 
-      <div class="mb-2 text-right">
-        <.link
-          id="reconsider-language"
-          href={@language_path}
-          class="text-sm font-medium text-indigo-700 underline"
-        >
-          {if @locale == "es", do: "English", else: "Español"}
-        </.link>
-      </div>
       <div class="mb-8 text-center">
         <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-indigo-600">Reconsider</p>
         <h1 class="text-3xl font-bold tracking-tight text-gray-900">{@reconsideration.title}</h1>
@@ -687,7 +667,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <legend class="w-full px-1 text-base font-semibold text-gray-900">
-              {index}. {Gettext.dgettext(YouCongressWeb.Gettext, "statements", item.statement_title)}
+              {index}. {item.statement_title}
             </legend>
 
             <div class="mt-4 grid gap-5 md:grid-cols-2">
@@ -978,7 +958,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 href={~p"/p/#{item.statement.slug}"}
                 class="hover:text-indigo-600 hover:underline"
               >
-                {Gettext.dgettext(YouCongressWeb.Gettext, "statements", item.statement_title)}
+                {item.statement_title}
               </.link>
               <OpinionCount.render count={item.statement.opinions_count} />
             </h2>
