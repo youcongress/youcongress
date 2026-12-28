@@ -200,6 +200,7 @@ defmodule YouCongressWeb.StatementLive.CastVoteComponent do
           socket
           |> assign(:current_user_vote, vote)
           |> assign(:voted_this_session, true)
+          |> push_event("vote-saved", %{})
           |> maybe_assign_results_variables()
 
         {:noreply, socket}

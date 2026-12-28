@@ -468,6 +468,10 @@ defmodule YouCongressWeb.TrustLive.Council do
 
           socket =
             socket
+            |> YouCongressWeb.LiveHelpers.track_new_delegation(
+              socket.assigns.linked_lists,
+              council
+            )
             |> assign(
               save_error: nil,
               selected_public_list: nil,
@@ -753,6 +757,7 @@ defmodule YouCongressWeb.TrustLive.Council do
       case Councils.save(socket.assigns.current_user, draft, refresh: :async) do
         {:ok, council} ->
           socket
+          |> YouCongressWeb.LiveHelpers.track_new_delegation(socket.assigns.linked_lists, council)
           |> assign(save_error: nil)
           |> assign(draft: draft)
           |> assign_council(council)

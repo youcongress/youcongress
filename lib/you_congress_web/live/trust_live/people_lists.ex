@@ -437,7 +437,9 @@ defmodule YouCongressWeb.TrustLive.PeopleLists do
       {:ok, list} ->
         draft = saved_draft(list)
 
-        assign(socket,
+        socket
+        |> track_council_addition(list)
+        |> assign(
           list: list,
           draft: draft,
           save_error: nil,
@@ -458,6 +460,17 @@ defmodule YouCongressWeb.TrustLive.PeopleLists do
 
       _ ->
         assign(socket, save_error: "Your changes could not be saved. Please try again.")
+    end
+  end
+
+  defp track_council_addition(socket, list) do
+    if YouCongressWeb.LiveHelpers.added_member?(socket.assigns.list, list) and
+         Enum.any?(PeopleLists.linked_lists(socket.assigns.current_user), fn {_, linked} ->
+           linked.id == list.id
+         end) do
+      push_event(socket, "delegation-saved", %{})
+    else
+      socket
     end
   end
 

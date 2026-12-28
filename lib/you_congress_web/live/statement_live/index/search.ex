@@ -124,7 +124,12 @@ defmodule YouCongressWeb.StatementLive.Index.Search do
                   <%= if Opinion.quote?(quote) do %>
                     <div class="text-xs text-gray-500 flex items-center gap-2">
                       <%= if Opinion.has_source_url?(quote) do %>
-                        <a href={quote.source_url} target="_blank" class="hover:underline">
+                        <a
+                          href={quote.source_url}
+                          data-engagement="source"
+                          target="_blank"
+                          class="hover:underline"
+                        >
                           Source
                         </a>
                       <% else %>

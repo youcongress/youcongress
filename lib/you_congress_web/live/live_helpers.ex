@@ -16,6 +16,23 @@ defmodule YouCongressWeb.LiveHelpers do
     assign(socket, :current_user, current_user)
   end
 
+  # Compare saved memberships by Council entry. A draft can already include
+  # the pending change, and editing a reason also triggers an autosave.
+  def track_new_delegation(socket, previous_lists, council) do
+    added? =
+      Enum.any?(council.lists, fn entry ->
+        previous = Map.get(previous_lists, entry.id, %{members: []})
+        added_member?(previous, entry)
+      end)
+
+    if added?, do: Phoenix.LiveView.push_event(socket, "delegation-saved", %{}), else: socket
+  end
+
+  def added_member?(previous, current) do
+    previous_ids = MapSet.new(previous.members, & &1.author_id)
+    Enum.any?(current.members, &(&1.author_id not in previous_ids))
+  end
+
   @doc """
   Stores a guest vote attempt so we can prompt for authentication and replay it later.
   """

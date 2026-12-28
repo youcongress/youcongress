@@ -110,7 +110,14 @@ defmodule YouCongressWeb.Components.CouncilBookmark do
 
   defp save_selection(socket, {:ok, council}) do
     if socket.assigns.refresh_statement, do: send(self(), :reload)
-    {:noreply, socket |> load_council(council) |> assign(error: nil, status: "Changes saved")}
+
+    previous_lists = Map.new(socket.assigns.council.lists, &{&1.id, &1})
+
+    {:noreply,
+     socket
+     |> YouCongressWeb.LiveHelpers.track_new_delegation(previous_lists, council)
+     |> load_council(council)
+     |> assign(error: nil, status: "Changes saved")}
   end
 
   defp save_selection(socket, {:error, :stale}) do

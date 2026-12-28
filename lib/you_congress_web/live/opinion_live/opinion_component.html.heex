@@ -55,7 +55,12 @@
       <%= cond do %>
         <% Opinion.has_source_url?(@opinion) and !(@opinion.source_text && @page == :opinion_show) -> %>
           <span class="text-xs">
-            <a href={@opinion.source_url} target="_blank" class="underline">source</a>
+            <a
+              href={@opinion.source_url}
+              data-engagement="source"
+              target="_blank"
+              class="underline"
+            >source</a>
           </span>
         <% is_nil(@opinion.source_url) and @page != :opinion_show -> %>
           <span class="text-xs">
@@ -73,6 +78,7 @@
         <%= if Opinion.has_source_url?(@opinion) do %>
           <a
             href={@opinion.source_url}
+            data-engagement="source"
             target="_blank"
             class="whitespace-pre-line underline hover:text-gray-800"
             phx-no-format

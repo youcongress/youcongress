@@ -2,6 +2,9 @@
 // Keeping the dependency local removes the cdn.jsdelivr.net script allowance
 // from the Content Security Policy.
 import Chart from "../vendor/chart.umd";
+import { setupEngagement } from "./engagement.mjs";
+
+setupEngagement();
 
 // Constants
 const INITIAL_GDP_IN_TRILLIONS = 110;

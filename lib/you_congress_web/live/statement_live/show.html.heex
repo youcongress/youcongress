@@ -71,6 +71,7 @@
           <.link
             :if={@statement.url}
             id="statement-url"
+            data-engagement="source"
             href={@statement.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -239,6 +240,7 @@
   <.link
     :if={@quotes_votes_count > 0}
     href={~p"/p/#{@statement.slug}/quotes.csv"}
+    data-engagement="dataset"
     class="hidden md:block text-xs text-gray-500 underline"
   >
     Download CSV

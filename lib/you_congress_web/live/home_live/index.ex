@@ -151,6 +151,7 @@ defmodule YouCongressWeb.HomeLive.Index do
 
         {:noreply,
          assign_statements_for_selection(socket, selected_ids)
+         |> push_event("vote-saved", %{})
          |> put_flash(:info, "Voted #{String.capitalize(answer)}!")}
 
       {:error, _} ->

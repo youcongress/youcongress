@@ -156,7 +156,12 @@
       <%= if Opinion.quote?(@visible_opinion) do %>
         <span class="text-xs">
           <%= if Opinion.has_source_url?(@visible_opinion) do %>
-            <a href={@visible_opinion.source_url} target="_blank" class="underline">source</a>
+            <a
+              href={@visible_opinion.source_url}
+              data-engagement="source"
+              target="_blank"
+              class="underline"
+            >source</a>
           <% else %>
             <.link href={~p"/c/#{@visible_opinion.id}"} class="underline">source</.link>
           <% end %>

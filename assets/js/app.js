@@ -27,6 +27,7 @@ import SessionLogin from "./hooks/session_login"
 import InfiniteScroll from "./hooks/infinite_scroll"
 import ReconsiderMotionAd from "./hooks/reconsider_motion_ad"
 import ReconsiderDraft from "./hooks/reconsider_draft"
+import { setupEngagement } from "./engagement.mjs"
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
@@ -80,6 +81,8 @@ document.addEventListener("phx:update", restoreProfileImageFallbacks)
 topbar.config({ barColors: { 0: "#29d" }, shadowColor: "rgba(0, 0, 0, .3)" })
 window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
+
+setupEngagement()
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()

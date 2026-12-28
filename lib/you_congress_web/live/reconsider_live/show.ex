@@ -221,6 +221,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         {:noreply,
          socket
          |> count_stage("saved")
+         |> push_event("reconsider-submitted", %{})
          |> put_flash(:info, gettext("Your response has been saved."))
          |> assign_participation()}
 
@@ -478,6 +479,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             <button
               :if={!@load_video}
               id="load-reconsider-video"
+              data-engagement="source"
               type="button"
               phx-click="load-video"
               aria-describedby="reconsider-video-privacy"
@@ -522,6 +524,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
         <% else %>
           <.link
             href={@reconsideration.content_url}
+            data-engagement="source"
             target="_blank"
             rel="noopener noreferrer"
             class="mt-5 inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"

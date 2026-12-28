@@ -315,6 +315,9 @@
                                     else: ~p"/c/#{opinion.id}"
                                 }
                                 target={if Opinion.has_source_url?(opinion), do: "_blank"}
+                                data-engagement={
+                                  if Opinion.has_source_url?(opinion), do: "source"
+                                }
                                 class="text-gray-400 hover:text-gray-600 ml-1"
                                 title="Source"
                               >
