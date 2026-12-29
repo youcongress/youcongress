@@ -687,7 +687,9 @@ defmodule YouCongress.Reconsiderations do
     changes = segment_totals(accounts, :changed, guests["changed"])
     answers = Enum.map(accounts, &elem(&1, 2))
 
-    Map.new(counts, fn {name, total} ->
+    # Keep empty filters available as votes move between verification groups.
+    Map.new(@segments, fn name ->
+      total = Map.get(counts, name, 0)
       changed = Map.get(changes, name, 0)
       counters = if name in ["all", "anonymous"], do: guests, else: %{}
 
@@ -726,21 +728,7 @@ defmodule YouCongress.Reconsiderations do
 
   def stats(%Reconsideration{} = reconsideration, segment \\ "all") when segment in @segments do
     base = from r in Response, where: r.reconsideration_id == ^reconsideration.id
-    results = result_stats(reconsideration)
-
-    stats =
-      Map.get_lazy(results, segment, fn ->
-        %{
-          segment: segment,
-          counts: results["all"].counts,
-          total_participants: 0,
-          changed_participants: 0,
-          unchanged_participants: 0,
-          changed_percent: 0,
-          statements: statement_stats(reconsideration, %{}, %{})
-        }
-      end)
-
+    stats = result_stats(reconsideration)[segment]
     base = segment_query(base, participants(base), segment)
 
     delegate_counts =

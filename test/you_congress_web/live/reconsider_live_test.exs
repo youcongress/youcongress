@@ -123,9 +123,17 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert get_resp_header(resp, "set-cookie") == []
     {:ok, view, _} = live(page)
     render_hook(view, "guest-counted", %{"counted" => true})
-    assert has_element?(view, "#reconsider-results", "Results appear once 3 people participate.")
-    refute has_element?(view, "#reconsider-segments")
-    refute has_element?(view, "[id^=transition-]")
+    assert has_element?(view, "#reconsider-summary", "1 of 1 changed")
+
+    assert has_element?(
+             view,
+             "#reconsider-segments [phx-value-segment=all][aria-pressed=true]",
+             "All (1)"
+           )
+
+    assert has_element?(view, "#reconsider-segments", "Anonymous (1)")
+    assert has_element?(view, "#reconsider-segments", "Unverified (0)")
+    assert has_element?(view, "[id^=transition-]", "1 response (100%)")
     user = user_fixture()
     {:ok, signed_in, _} = live(log_in_user(build_conn(), user), path)
     refute Reconsiderations.participated?(context.reconsideration.id, user.author_id)
@@ -200,11 +208,11 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     time = System.system_time(:second)
     {:ok, token} = Guest.save(page, answers, Ecto.UUID.generate(), time)
     assert has_element?(view, "#reconsider-participants", "1 participant")
-    refute has_element?(view, "#community-transitions-#{id}")
+    assert has_element?(view, "#transition-#{id}-against-for", "1 response (100%)")
     for _ <- 1..2, do: Guest.save(page, answers, Ecto.UUID.generate(), time)
     assert has_element?(view, "#reconsider-participants", "3 participants")
     assert has_element?(view, "#transition-#{id}-against-for", "3 responses")
-    refute has_element?(view, "#reconsider-segments")
+    assert has_element?(view, "#reconsider-segments", "Anonymous (3)")
 
     {:ok, replacement} =
       Guest.save(
@@ -222,38 +230,42 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#reconsider-participants", "3 participants")
     {:ok, _} = YouCongress.Privacy.VotingConsent.withdraw(user)
     assert has_element?(view, "#reconsider-participants", "2 participants")
-    refute has_element?(view, "#community-transitions-#{id}")
-    refute has_element?(view, "#reconsider-results", "batches")
+    assert has_element?(view, "#transition-#{id}-against-for", "2 responses (100%)")
+    assert has_element?(view, "#reconsider-segments", "Phone verified (0)")
   end
 
-  test "a selected verification breakdown disappears as soon as its group falls below ten",
+  test "a single response moves between filters and empty groups never show a percentage",
        %{conn: conn} = c do
-    page = c.reconsideration
     id = c.statement.id
-    answers = %{to_string(id) => %{"before" => "against", "after" => "for"}}
-
-    emails =
-      for _ <- 1..10 do
-        email =
-          user_fixture()
-          |> Ecto.Changeset.change(phone_number_confirmed_at: nil)
-          |> Repo.update!()
-
-        {:ok, _} = Reconsiderations.submit_response(page, email, answers, [])
-        {:ok, _} = Reconsiderations.submit_response(page, user_fixture(), answers, [])
-        email
-      end
 
     {:ok, view, _} =
       live(log_in_user(conn, c.creator), reconsideration_path(c) <> "?results=true")
 
+    assert has_element?(view, "#reconsider-summary", "No responses yet.")
+
+    for name <- Reconsiderations.segments() do
+      assert has_element?(view, "#reconsider-segments [phx-value-segment=#{name}]", "(0)")
+    end
+
+    email =
+      user_fixture() |> Ecto.Changeset.change(phone_number_confirmed_at: nil) |> Repo.update!()
+
+    answers = %{to_string(id) => %{"before" => "against", "after" => "against"}}
+    {:ok, _} = Reconsiderations.submit_response(c.reconsideration, email, answers, [])
     selector = "#reconsider-segments [phx-value-segment=email]"
-    assert has_element?(view, selector, "Email verified (10)")
+    assert has_element?(view, selector, "Email verified (1)")
     view |> element(selector) |> render_click()
-    assert has_element?(view, "#transition-#{id}-against-for", "10 responses")
-    {:ok, _} = Accounts.confirm_user_phone(hd(emails))
-    refute has_element?(view, "#reconsider-segments")
-    assert has_element?(view, "#transition-#{id}-against-for", "20 responses")
+    assert has_element?(view, "#reconsider-summary", "0%")
+    assert has_element?(view, "#transition-#{id}-against-against", "1 response (100%)")
+
+    {:ok, _} = Accounts.confirm_user_phone(email)
+    assert has_element?(view, selector <> "[aria-pressed=true]", "Email verified (0)")
+    assert has_element?(view, "#reconsider-summary", "No responses yet.")
+    refute has_element?(view, "#reconsider-summary", "%")
+    refute has_element?(view, "#community-transitions-#{id}")
+    view |> element("#reconsider-segments [phx-value-segment=phone]") |> render_click()
+    assert has_element?(view, "#reconsider-summary", "0 of 1 changed")
+    assert has_element?(view, "#transition-#{id}-against-against", "1 response (100%)")
   end
 
   test "a participant without consent can draft answers but cannot send or save them",
@@ -507,7 +519,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     refute has_element?(view, "#reconsider-youtube-video")
   end
 
-  test "an authenticated participant sees their own answer while small totals are hidden",
+  test "an authenticated participant sees personal and combined results with two participants",
        %{conn: conn} = context do
     prior_participant = user_fixture()
     Repo.update!(Ecto.Changeset.change(context.statement, opinions_count: 134))
@@ -548,7 +560,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     html = render_submit(view, "submit", params)
     assert html =~ "Community result"
-    refute html =~ "w-percent-50"
+    assert html =~ "w-percent-50"
     refute html =~ ~s(style="width: 50%")
 
     assert has_element?(
@@ -559,8 +571,13 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert has_element?(view, "#result-#{context.statement.id} h2", "(134 opinions)")
     assert has_element?(view, "#reconsider-public-opinions h3", "(134 opinions)")
 
-    refute has_element?(view, "#community-transitions-#{context.statement.id}")
-    assert has_element?(view, "#reconsider-results", "Results appear once 3 people participate.")
+    assert has_element?(
+             view,
+             "#community-transitions-#{context.statement.id}",
+             "1 response (50%)"
+           )
+
+    assert has_element?(view, "#reconsider-summary", "1 of 2 changed")
 
     assert has_element?(view, "#your-response-#{context.statement.id}", "Your response")
     assert has_element?(view, "#your-response-#{context.statement.id}", "Unchanged")

@@ -9,8 +9,8 @@ msgstr "Guarda tus votos"
 msgid "Your votes are ready!"
 msgstr "¡Tus votos están listos!"
 
-msgid "All participants"
-msgstr "Todos los participantes"
+msgid "All"
+msgstr "Todos"
 
 msgid "Anonymous"
 msgstr "Anónimos"
@@ -21,8 +21,8 @@ msgstr "Correo verificado"
 msgid "Phone verified"
 msgstr "Teléfono verificado"
 
-msgid "Unverified accounts"
-msgstr "Cuentas sin verificar"
+msgid "Unverified"
+msgstr "Sin verificar"
 
 msgid "Filter participants"
 msgstr "Filtrar participantes"
@@ -48,8 +48,8 @@ msgstr "Responsable del tratamiento"
 msgid "Privacy and your rights"
 msgstr "Privacidad y tus derechos"
 
-msgid "Answers may reveal political opinions. Someone who knows when you voted could infer your answers from live results. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
-msgstr "Las respuestas pueden revelar opiniones políticas. Alguien que sepa cuándo has votado podría deducir tus respuestas a partir de los resultados en directo. Conservamos los totales y guardamos un recibo cifrado en este navegador. Con él puedes ver, cambiar o eliminar tu aportación. Si el recibo caduca o lo borras, tu aportación seguirá en el total."
+msgid "Results by verification status can reveal political opinions. Your browser receipt lets you edit or remove your answers. If you lose it or it expires, your vote stays counted."
+msgstr "Los resultados por tipo de verificación pueden revelar opiniones políticas. El recibo de tu navegador te permite cambiar o eliminar tus respuestas. Si lo pierdes o caduca, tu voto seguirá contando."
 
 msgid "Counting your answers…"
 msgstr "Contando tus respuestas…"
@@ -72,8 +72,8 @@ msgstr "Contado de forma anónima"
 msgid "See results ↓"
 msgstr "Ver resultados ↓"
 
-msgid "Results appear once %{minimum} people participate."
-msgstr "Los resultados aparecen cuando participan al menos %{minimum} personas."
+msgid "No responses yet."
+msgstr "Aún no hay respuestas."
 
 msgid "Enable voting to link this response"
 msgstr "Activa la votación para vincular esta respuesta"
@@ -99,8 +99,8 @@ msgstr "Eliminando tu respuesta…"
 msgid "Save my response"
 msgstr "Guardar mi respuesta"
 
-msgid "Responses are shown in aggregate. If you have a public opinion on any of these statements, it may appear under your name in these results. You can remove your response at any time."
-msgstr "Las respuestas se muestran de forma agregada. Si ya tienes una opinión pública sobre alguna de estas afirmaciones, puede aparecer con tu nombre en los resultados. Puedes eliminar tu respuesta en cualquier momento."
+msgid "Public comments may appear under your name. You can remove your response anytime."
+msgstr "Los comentarios públicos pueden aparecer con tu nombre. Puedes eliminar tu respuesta cuando quieras."
 
 msgid "Not submitted yet"
 msgstr "Sin enviar"
@@ -111,8 +111,8 @@ msgstr "Guardar mis votos →"
 msgid "Did this change your mind?"
 msgstr "¿Has cambiado de opinión?"
 
-msgid "For each statement, tell us what you thought before and what you think now."
-msgstr "Para cada afirmación, indica qué pensabas antes y qué piensas ahora."
+msgid "Results are live from the first vote. Small groups can reveal your answers."
+msgstr "Los resultados se actualizan desde el primer voto. Los grupos pequeños pueden revelar tus respuestas."
 
 msgid "Now"
 msgstr "Ahora"
@@ -123,8 +123,8 @@ msgstr "Explica por qué"
 msgid "Public comment (optional)"
 msgstr "Comentario público (opcional)"
 
-msgid "Saving with a comment publishes it and your after-vote under your name. Leave it blank to keep your Reconsider vote private."
-msgstr "Si añades un comentario, se publicará con tu nombre y tu voto actual. Déjalo en blanco para mantener tu voto en privado."
+msgid "Saving a comment publishes it and your current vote under your name."
+msgstr "Al guardar un comentario, este y tu voto actual se publican con tu nombre."
 
 msgid "Your votes have been counted."
 msgstr "Tus votos ya cuentan."
@@ -231,11 +231,10 @@ msgstr "opinión"
 msgid "opinions"
 msgstr "opiniones"
 
-msgid "response"
-msgstr "respuesta"
-
-msgid "responses"
-msgstr "respuestas"
+msgid "%{count} response"
+msgid_plural "%{count} responses"
+msgstr[0] "%{count} respuesta"
+msgstr[1] "%{count} respuestas"
 
 msgid "Join group"
 msgstr "Unirme al grupo"
@@ -327,11 +326,8 @@ msgstr "Introduce el código de seis cifras enviado a %{email}. Caduca en 10 min
 msgid "Did this %{content} change your mind? Record your before and now positions."
 msgstr "¿Te ha hecho cambiar de opinión este %{content}? Indica qué pensabas antes y qué piensas ahora."
 
-msgid "of %{count} participant says they changed at least one position."
-msgstr "de %{count} participante afirma haber cambiado de opinión al menos una vez."
-
-msgid "of %{count} participants say they changed at least one position."
-msgstr "de %{count} participantes afirman haber cambiado de opinión al menos una vez."
+msgid "%{changed} of %{total} changed at least one position."
+msgstr "%{changed} de %{total} cambiaron de opinión al menos una vez."
 
 msgid "I consent to YouCongress recording my private votes, Reconsider answers and My Council delegations. These choices may reveal my political opinions. YouCongress uses them to calculate delegated votes, tally results and compare before-and-after answers. I can withdraw consent in Settings."
 msgstr "Doy mi consentimiento para que YouCongress registre mis votos privados, mis respuestas de Reconsider y mis delegaciones en Mi Consejo. Estas decisiones pueden revelar mis opiniones políticas. YouCongress las utiliza para calcular los votos delegados, contar los resultados y comparar las respuestas de antes y después. Puedo retirar mi consentimiento en Ajustes."

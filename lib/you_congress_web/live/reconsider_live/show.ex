@@ -5,7 +5,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   alias YouCongress.Accounts.User
   alias YouCongress.Reconsiderations
   alias YouCongress.Reconsiderations.Counts
-  alias YouCongress.Reconsiderations.PublicResults
   alias YouCongress.Reconsiderations.Updates
   alias YouCongress.Privacy.VotingConsent
   alias YouCongress.YouTube
@@ -124,7 +123,6 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       else: {:noreply, socket}
   end
 
-  # Only the privacy-filtered results are requested through the LiveView.
   # Guest answers and receipts travel separately, without the account session.
   def handle_event(
         "guest-counted",
@@ -346,22 +344,21 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   defp refresh_activity(socket), do: socket
 
   defp refresh_results(socket) do
-    %{reconsideration: page, segment: segment} = socket.assigns
+    page = socket.assigns.reconsideration
 
     if socket.assigns.show_results or socket.assigns.guest_counted do
-      stats = PublicResults.for_page(page)
-      selected = if Map.has_key?(stats, segment), do: segment, else: "all"
-      assign(socket, stats: stats, segment: selected, participant_count: stats["all"]["total"])
+      stats = Reconsiderations.result_stats(page)
+      assign(socket, stats: stats, participant_count: stats["all"].total_participants)
     else
       assign(socket, stats: nil, participant_count: Reconsiderations.participant_count(page.id))
     end
   end
 
-  defp segment_label("all"), do: gettext("All participants")
+  defp segment_label("all"), do: gettext("All")
   defp segment_label("anonymous"), do: gettext("Anonymous")
   defp segment_label("email"), do: gettext("Email verified")
   defp segment_label("phone"), do: gettext("Phone verified")
-  defp segment_label("unverified"), do: gettext("Unverified accounts")
+  defp segment_label("unverified"), do: gettext("Unverified")
 
   defp changeset_error(changeset) do
     changeset
@@ -401,9 +398,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   defp changed?(%{before_answer: before_answer, after_answer: after_answer}),
     do: before_answer != after_answer
 
-  defp answer_label(answer) when answer in [:for, "for"], do: gettext("For")
-  defp answer_label(answer) when answer in [:against, "against"], do: gettext("Against")
-  defp answer_label(answer) when answer in [:abstain, "abstain"], do: gettext("Abstain")
+  defp answer_label(:for), do: gettext("For")
+  defp answer_label(:against), do: gettext("Against")
+  defp answer_label(:abstain), do: gettext("Abstain")
 
   defp answer_classes(:for),
     do: "peer-checked:border-green-600 peer-checked:bg-green-50 peer-checked:text-green-800"
@@ -666,7 +663,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               {gettext("Did this change your mind?")}
             </h2>
             <p class="mt-2 text-sm text-gray-600">
-              {gettext("For each statement, tell us what you thought before and what you think now.")}
+              {gettext("Results are live from the first vote. Small groups can reveal your answers.")}
             </p>
             <div :if={!@current_user} id="guest-privacy" class="mt-2 text-xs leading-5 text-gray-600">
               <p>
@@ -679,7 +676,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                 </summary>
                 <p class="mt-2 text-sm">
                   {gettext(
-                    "Answers may reveal political opinions. Someone who knows when you voted could infer your answers from live results. We keep guest totals and store an encrypted receipt in this browser. You can use it to view, change or remove your contribution. If the receipt expires or you clear it, your contribution stays in the totals."
+                    "Results by verification status can reveal political opinions. Your browser receipt lets you edit or remove your answers. If you lose it or it expires, your vote stays counted."
                   )}
                   <.link
                     href={~p"/privacy-policy"}
@@ -798,9 +795,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
                   id={"reconsider-comment-disclosure-#{item.statement_id}"}
                   class="text-sm text-gray-600"
                 >
-                  {gettext(
-                    "Saving with a comment publishes it and your after-vote under your name. Leave it blank to keep your Reconsider vote private."
-                  )}
+                  {gettext("Saving a comment publishes it and your current vote under your name.")}
                 </p>
               </div>
             </details>
@@ -898,7 +893,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
 
             <p :if={@current_user} class="text-center text-xs text-gray-500">
               {gettext(
-                "Responses are shown in aggregate. If you have a public opinion on any of these statements, it may appear under your name in these results. You can remove your response at any time."
+                "Public comments may appear under your name. You can remove your response anytime."
               )}
             </p>
           </section>
@@ -935,59 +930,52 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           <p :if={@completed} role="status" class="text-center font-semibold text-green-700">
             {gettext("Your votes have been counted.")}
           </p>
-          <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-6 text-center">
+          <% summary = @stats[@segment] %>
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-center">
             <p class="text-sm font-semibold uppercase tracking-wide text-indigo-700">
               {gettext("Community result")}
             </p>
-            <% summary = @stats[@segment] %>
             <div
-              :if={map_size(@stats) > 1}
               id="reconsider-segments"
               role="group"
               aria-label={gettext("Filter participants")}
-              class="mt-3 flex flex-wrap justify-center gap-2"
+              class="mt-3 flex flex-wrap justify-center gap-1.5"
             >
               <button
                 :for={segment <- Reconsiderations.segments()}
-                :if={@stats[segment]}
                 type="button"
                 phx-click="filter-results"
                 phx-value-segment={segment}
                 aria-pressed={to_string(@segment == segment)}
-                class="rounded-full border border-indigo-200 bg-white px-3 py-2 text-sm font-medium text-indigo-800 aria-pressed:bg-indigo-700 aria-pressed:text-white"
+                class="rounded-full border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-medium text-indigo-800 aria-pressed:bg-indigo-700 aria-pressed:text-white"
               >
-                {segment_label(segment)} ({@stats[segment]["total"]})
+                {segment_label(segment)} ({@stats[segment].total_participants})
               </button>
             </div>
-            <p :if={summary && summary["percent"]} class="mt-2 text-4xl font-bold text-gray-900">
-              {summary["percent"]}%
-            </p>
-            <p :if={summary && summary["percent"]} class="mt-1 text-gray-700">
-              {gettext("of %{count} participants say they changed at least one position.",
-                count: summary["total"]
-              )}
-            </p>
-            <p
-              :if={@participant_count < PublicResults.overall_minimum()}
-              class="mt-3 text-sm text-gray-600"
-            >
-              {gettext("Results appear once %{minimum} people participate.",
-                minimum: PublicResults.overall_minimum()
-              )}
-            </p>
+            <div id="reconsider-summary" aria-live="polite" class="mt-3">
+              <%= if summary.total_participants == 0 do %>
+                <p class="text-sm text-gray-600">{gettext("No responses yet.")}</p>
+              <% else %>
+                <p class="text-4xl font-bold text-gray-900">{summary.changed_percent}%</p>
+                <p class="mt-1 text-gray-700">
+                  {gettext("%{changed} of %{total} changed at least one position.",
+                    changed: summary.changed_participants,
+                    total: summary.total_participants
+                  )}
+                </p>
+              <% end %>
+            </div>
           </div>
 
           <div
-            :for={item <- @reconsideration.reconsideration_statements}
-            :if={
-              @personal_responses[item.statement_id] ||
-                get_in(@stats, [@segment, "statements", to_string(item.statement_id)])
+            :for={
+              {item, row} <- Enum.zip(@reconsideration.reconsideration_statements, summary.statements)
             }
+            :if={row.total > 0 || @personal_responses[item.statement_id]}
             id={"result-#{item.statement_id}"}
             class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
           >
             <% response = @personal_responses[item.statement_id] %>
-            <% statement_stat = get_in(@stats, [@segment, "statements", to_string(item.statement_id)]) %>
             <h2 class="flex items-baseline justify-between gap-3 text-lg font-semibold text-gray-900">
               <.link
                 href={~p"/p/#{item.statement.slug}"}
@@ -998,42 +986,37 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
               <OpinionCount.render count={item.statement.opinions_count} />
             </h2>
 
-            <div :if={statement_stat} class="mt-4">
+            <div :if={row.total > 0} class="mt-4">
               <h3 class="text-sm font-semibold text-gray-700">{gettext("Community responses")}</h3>
               <div
                 id={"community-transitions-#{item.statement_id}"}
                 class="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-200"
               >
                 <div
-                  :for={transition <- statement_stat["transitions"]}
+                  :for={transition <- row.transitions}
                   id={
-                    "transition-#{item.statement_id}-#{transition["before"]}-#{transition["after"]}"
+                    "transition-#{item.statement_id}-#{transition.before_answer}-#{transition.after_answer}"
                   }
                   class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm"
                 >
-                  <span>{answer_label(transition["before"])}</span>
+                  <span>{answer_label(transition.before_answer)}</span>
                   <span class="text-gray-400" aria-hidden="true">→</span>
                   <span class="font-semibold text-gray-900">
-                    {answer_label(transition["after"])}
+                    {answer_label(transition.after_answer)}
                   </span>
                   <span class="ml-auto text-gray-600">
-                    {transition["count"]} {if transition["count"] == 1,
-                      do: gettext("response"),
-                      else: gettext("responses")} ({transition["percent"]}%)
+                    {ngettext("%{count} response", "%{count} responses", transition.count)} ({transition.percent}%)
                   </span>
                 </div>
               </div>
-            </div>
-
-            <div :if={statement_stat} class="mt-4">
-              <div class="mb-1 flex justify-between text-xs text-gray-500">
-                <span>{statement_stat["percent"]}% {gettext("reported changing")}</span>
-                <span>{statement_stat["total"]} {gettext("completed")}</span>
+              <div class="mt-4 mb-1 flex justify-between text-xs text-gray-500">
+                <span>{row.changed_percent}% {gettext("reported changing")}</span>
+                <span>{row.total} {gettext("completed")}</span>
               </div>
               <div class="h-2 overflow-hidden rounded-full bg-gray-100">
                 <div class={[
                   "h-full rounded-full bg-indigo-600",
-                  percentage_width_class(statement_stat["percent"])
+                  percentage_width_class(row.changed_percent)
                 ]}>
                 </div>
               </div>
