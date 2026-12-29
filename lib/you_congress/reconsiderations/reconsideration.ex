@@ -22,6 +22,7 @@ defmodule YouCongress.Reconsiderations.Reconsideration do
     field :content_url, :string
     field :content_type, Ecto.Enum, values: [:article, :video]
     field :hide_creator_attribution, :boolean, default: false
+    field :results_version, :integer, default: 0
     field :published, :boolean, default: true
 
     belongs_to :group, YouCongress.Groups.Group

@@ -122,7 +122,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
     assert get_resp_header(resp, "cache-control") == ["no-store"]
     assert get_resp_header(resp, "set-cookie") == []
     {:ok, view, _} = live(page)
-    render_hook(view, "guest-counted", %{"counted" => true})
+    render_hook(view, "guest-counted", %{"counted" => true, "version" => 0})
     assert has_element?(view, "#reconsider-summary", "1 of 1 changed")
 
     assert has_element?(
@@ -330,6 +330,49 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
              "#reconsider-share-banner [data-copy-current-url][data-copy-url='#{reconsideration_path(context)}']",
              "Copy link"
            )
+  end
+
+  test "only an admin can clear results and participants return to the voting form", c do
+    path = reconsideration_path(c)
+    participant = user_fixture()
+    {:ok, guest, _} = live(c.conn, path)
+    {:ok, voter, _} = live(log_in_user(build_conn(), participant), path)
+    refute has_element?(guest, "#reconsider-participants")
+    refute has_element?(voter, "#reconsider-participants")
+
+    answers = %{to_string(c.statement.id) => %{"before" => "for", "after" => "against"}}
+    render_submit(voter, "submit", %{"response" => %{"answers" => answers}})
+    assert has_element?(voter, "#reconsider-participants", "1 participant")
+    refute has_element?(guest, "#reconsider-participants")
+
+    {:ok, creator, _} = live(log_in_user(build_conn(), c.creator), path <> "?results=true")
+
+    for view <- [guest, voter, creator] do
+      refute has_element?(view, "#reconsider-delete-all-results")
+      render_click(view, "delete-all-results", %{"version" => "0"})
+    end
+
+    assert has_element?(creator, "#reconsider-participants", "1 participant")
+
+    {:ok, admin, _} = live(log_in_user(build_conn(), admin_fixture()), path <> "?results=true")
+
+    assert has_element?(
+             admin,
+             "#reconsider-delete-all-results[data-confirm]",
+             "Delete all results"
+           )
+
+    admin |> element("#reconsider-delete-all-results") |> render_click()
+    assert has_element?(admin, "#reconsider-summary", "No responses yet.")
+    refute has_element?(admin, "#reconsider-delete-all-results")
+    assert has_element?(creator, "#reconsider-summary", "No responses yet.")
+    render_hook(guest, "guest-counted", %{"counted" => true, "version" => 0})
+    refute has_element?(guest, "#reconsider-results")
+    assert has_element?(voter, "#reconsider-form")
+    refute has_element?(voter, "#reconsider-results")
+    refute has_element?(voter, "#reconsider-participants")
+    render_submit(voter, "submit", %{"response" => %{"answers" => answers}})
+    assert has_element?(admin, "#reconsider-participants", "1 participant")
   end
 
   test "an admin can share a reconsideration and see its results without responding",

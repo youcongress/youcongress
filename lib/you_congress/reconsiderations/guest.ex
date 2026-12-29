@@ -5,6 +5,7 @@ defmodule YouCongress.Reconsiderations.Guest do
   protect against lost HTTP replies and double spending across application nodes.
   """
   import Ecto.Query
+  alias YouCongress.Reconsiderations
   alias YouCongress.Reconsiderations.Updates
   alias YouCongress.Repo
   alias YouCongressWeb.Endpoint
@@ -13,6 +14,10 @@ defmodule YouCongress.Reconsiderations.Guest do
   @day 86_400
   @lifetime 30 * @day
   @choices ~w(for against abstain)
+
+  # Keep existing receipts and retries valid until the page is reset.
+  defp salt(0), do: @salt
+  defp salt(version), do: "#{@salt}:#{version}"
 
   def counters(page_id) do
     Repo.one(
@@ -42,19 +47,21 @@ defmodule YouCongress.Reconsiderations.Guest do
     with {:ok, _} <- Ecto.UUID.cast(request_id),
          true <- is_integer(time) and abs(System.system_time(:second) - time) <= 600,
          {:ok, choices} <- validate(page, answers),
-         {:ok, old} <- decode(page.id, previous) do
+         {:ok, old} <- decode(page.id, previous, page.results_version) do
       # Repeating the exact same request returns a receipt with the same
       # redemption key. Changing any input cannot mint a second refund.
       data = :erlang.term_to_binary({page.id, choices, request_id, time, old && old.nonce})
-      nonce = :crypto.mac(:hmac, :sha256, Endpoint.config(:secret_key_base), [@salt, data])
+      salt = salt(page.results_version)
+      nonce = :crypto.mac(:hmac, :sha256, Endpoint.config(:secret_key_base), [salt, data])
       receipt = %{page_id: page.id, choices: choices, nonce: nonce}
 
       Repo.transaction(
         fn ->
+          Reconsiderations.lock_results!(page.id, page.results_version)
           record_once(receipt, old)
 
           if spent?(nonce), do: Repo.rollback(:spent)
-          Phoenix.Token.encrypt(Endpoint, @salt, receipt, signed_at: time, max_age: @lifetime)
+          Phoenix.Token.encrypt(Endpoint, salt, receipt, signed_at: time, max_age: @lifetime)
         end,
         log: false
       )
@@ -90,16 +97,20 @@ defmodule YouCongress.Reconsiderations.Guest do
 
   defp valid?(_), do: false
 
-  defp decode(_, nil), do: {:ok, nil}
+  defp decode(_, nil, _), do: {:ok, nil}
 
-  defp decode(page_id, token) when is_binary(token) and byte_size(token) <= 4096 do
-    case Phoenix.Token.decrypt(Endpoint, @salt, token, max_age: @lifetime) do
+  defp decode(page_id, token, version) when is_binary(token) and byte_size(token) <= 4096 do
+    case Phoenix.Token.decrypt(Endpoint, salt(version), token, max_age: @lifetime) do
       {:ok, %{page_id: ^page_id} = receipt} -> {:ok, receipt}
       _ -> {:error, :invalid_receipt}
     end
   end
 
-  defp decode(_, _), do: {:error, :invalid_receipt}
+  defp decode(_, _, _), do: {:error, :invalid_receipt}
+
+  defp decode(page_id, token) do
+    decode(page_id, token, Reconsiderations.results_version(page_id))
+  end
 
   def restore(page_id, token) do
     with {:ok, %{} = receipt} <- decode(page_id, token),

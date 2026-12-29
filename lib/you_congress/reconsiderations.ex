@@ -110,6 +110,50 @@ defmodule YouCongress.Reconsiderations do
 
   def update_group(_, _, _), do: {:error, :forbidden}
 
+  @doc "Clear only this page's results, leaving independent votes, opinions and Councils intact."
+  def delete_all_results(%User{role: "admin", id: id}, %Reconsideration{} = page) do
+    Repo.transaction(fn ->
+      unless Repo.exists?(from u in User, where: u.id == ^id and u.role == "admin"),
+        do: Repo.rollback(:forbidden)
+
+      current =
+        from r in Reconsideration,
+          where: r.id == ^page.id and r.results_version == ^page.results_version
+
+      # Serialize resets with submissions and reject a second, stale confirmation.
+      case Repo.update_all(current, inc: [results_version: 1]) do
+        {0, _} -> Repo.rollback(:stale_results)
+        {1, _} -> :ok
+      end
+
+      for source <- [
+            Response,
+            DelegateSelection,
+            "reconsideration_guest_totals",
+            "reconsideration_published_results"
+          ] do
+        Repo.delete_all(from r in source, where: r.reconsideration_id == ^page.id)
+      end
+
+      page.results_version + 1
+    end)
+    |> Updates.results_deleted(page.id)
+  end
+
+  def delete_all_results(_, _), do: {:error, :forbidden}
+
+  # Shared locks allow concurrent submissions, but keep a reset from splitting
+  # an account submission or receipt redemption across two sets of results.
+  def results_version(id) do
+    query = from r in Reconsideration, where: r.id == ^id, select: r.results_version
+    query = if Repo.in_transaction?(), do: lock(query, "FOR SHARE"), else: query
+    Repo.one(query, log: false)
+  end
+
+  def lock_results!(id, version) do
+    if results_version(id) != version, do: Repo.rollback(:stale_results)
+  end
+
   def change_reconsideration(%Reconsideration{} = reconsideration, attrs \\ %{}) do
     Reconsideration.changeset(reconsideration, attrs)
   end
@@ -248,6 +292,8 @@ defmodule YouCongress.Reconsiderations do
         new_people
       ) do
     YouCongress.Privacy.VotingConsent.with_consent(user, fn ->
+      lock_results!(reconsideration.id, reconsideration.results_version)
+
       do_submit_response(
         reconsideration,
         user,
@@ -304,6 +350,7 @@ defmodule YouCongress.Reconsiderations do
     Repo.transaction(fn ->
       # Publication, deletion, and consent withdrawal also lock this user row.
       user = Repo.one!(from u in User, where: u.id == ^user.id, lock: "FOR UPDATE")
+      lock_results!(reconsideration.id, reconsideration.results_version)
       responses = responses_for_author(reconsideration.id, user.author_id)
 
       # A removal queued by an older view must never delete a replacement response.
@@ -625,20 +672,6 @@ defmodule YouCongress.Reconsiderations do
           ),
         changed: fragment("bool_or(? <> ?)", r.before_answer, r.after_answer)
       }
-  end
-
-  def participant_count(id) do
-    from(page in Reconsideration,
-      where: page.id == ^id,
-      left_join: g in "reconsideration_guest_totals",
-      on: g.reconsideration_id == page.id,
-      left_join: r in Response,
-      on: r.reconsideration_id == page.id,
-      group_by: g.counters,
-      select:
-        count(r.author_id, :distinct) + fragment("COALESCE((?->>'total')::bigint, 0)", g.counters)
-    )
-    |> Repo.one!()
   end
 
   # Read all segments and guest totals in a single database snapshot. A

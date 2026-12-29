@@ -110,6 +110,60 @@ defmodule YouCongress.ReconsiderationsTest do
       assert Guest.counters(page.id) == %{}
     end
 
+    test "deleting results is admin-only and invalidates old receipts and retries", c do
+      page = c.reconsideration
+      admin = admin_fixture()
+      {:ok, receipt} = Guest.save(page, c.answers, c.request, c.time)
+      {:ok, _} = Reconsiderations.submit_response(page, c.participant, c.answers, [c.delegate.id])
+      votes = Repo.all(Votes.Vote)
+
+      {:ok, other} =
+        Reconsiderations.create_reconsideration(
+          c.creator,
+          %{
+            "title" => "Another page",
+            "content_url" => "https://example.com/other",
+            "content_type" => "article"
+          },
+          [c.first_statement.id, c.second_statement.id],
+          []
+        )
+
+      {:ok, other_receipt} = Guest.save(other, c.answers, c.request, c.time)
+      {:ok, _} = Reconsiderations.submit_response(other, c.creator, c.answers, [])
+
+      for user <- [nil, c.creator, c.participant] do
+        assert {:error, :forbidden} = Reconsiderations.delete_all_results(user, page)
+      end
+
+      assert Reconsiderations.stats(page).total_participants == 2
+      assert {:ok, 1} = Reconsiderations.delete_all_results(admin, page)
+      assert Reconsiderations.stats(page).total_participants == 0
+      refute Repo.get_by(Reconsiderations.DelegateSelection, reconsideration_id: page.id)
+      assert Reconsiderations.stats(other).total_participants == 2
+      assert Guest.restore(other.id, other_receipt) == {:ok, c.answers}
+      assert Delegations.delegating?(c.participant.author_id, c.delegate.id)
+      assert length(votes) == 2
+      for vote <- votes, do: assert(Repo.get!(Votes.Vote, vote.id).answer == vote.answer)
+      assert {:error, :stale_results} = Guest.save(page, c.answers, c.request, c.time)
+
+      fresh = Reconsiderations.get_reconsideration!(page.id)
+      assert {:ok, new_receipt} = Guest.save(fresh, c.answers, c.request, c.time)
+      assert {:error, :invalid_receipt} = Guest.restore(page.id, receipt)
+      assert {:error, :invalid_receipt} = Guest.remove(page.id, receipt)
+
+      assert {:error, :invalid_receipt} =
+               Guest.save(fresh, c.answers, Ecto.UUID.generate(), c.time, receipt)
+
+      assert {:error, :invalid_receipt} =
+               Reconsiderations.claim_anonymous(fresh, c.participant, receipt, nil)
+
+      assert {:error, :stale_results} = Reconsiderations.delete_all_results(admin, page)
+      assert {:ok, _} = Reconsiderations.submit_response(fresh, c.participant, c.answers, [])
+      assert Reconsiderations.stats(fresh).total_participants == 2
+      assert {:ok, :removed} = Guest.remove(page.id, new_receipt)
+    end
+
     test "guest throttling is independent per action and page", c do
       page = c.reconsideration.id
       for _ <- 1..20, do: assert(GuestLimiter.allowed?("192.0.2.1", page, "save"))
@@ -195,7 +249,7 @@ defmodule YouCongress.ReconsiderationsTest do
 
       {:ok, edited} = Guest.save(page, unchanged, Ecto.UUID.generate(), c.time, token)
       assert Reconsiderations.result_stats(page)["all"].changed_percent == 0
-      assert Reconsiderations.participant_count(page.id) == 1
+      assert Reconsiderations.result_stats(page)["all"].total_participants == 1
 
       {:ok, _} = Reconsiderations.claim_anonymous(page, c.participant, edited, nil)
       transferred = Reconsiderations.result_stats(page)

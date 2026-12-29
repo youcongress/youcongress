@@ -5,6 +5,7 @@ export default class GuestResponse {
     this.hook = hook
     this.el = hook.el
     this.page = Number(this.el.dataset.pageId)
+    this.version = Number(this.el.dataset.resultsVersion)
     this.key = 'reconsider-receipt:' + this.page
     this.guest = hook.owner === 'guest'
     this.queue = Promise.resolve()
@@ -23,7 +24,9 @@ export default class GuestResponse {
   get receipt() {
     try {
       const record = JSON.parse(localStorage.getItem(this.key))
-      if (record?.expires > Date.now()) return record.receipt
+      const version = record?.version ?? 0
+      if (version > this.version) return null
+      if (version === this.version && record?.expires > Date.now()) return record.receipt
       if (record) {
         localStorage.removeItem(this.key)
         this.expired = true
@@ -107,7 +110,7 @@ export default class GuestResponse {
 
   pendingSave() {
     const pending = JSON.parse(sessionStorage.getItem(this.key))
-    if (pending && pending.time * 1000 > Date.now() - 600000 &&
+    if (pending && (pending.version ?? 0) === this.version && pending.time * 1000 > Date.now() - 600000 &&
         pending.receipt === this.receipt) return pending
     sessionStorage.removeItem(this.key)
     return null
@@ -124,18 +127,21 @@ export default class GuestResponse {
         if (this.expired || this.hook.countedGuest) this.reset()
         return
       }
+      const version = this.version
       const { answers } = await this.post({ action: 'restore', receipt })
+      if (version !== this.version) return
       for (const [id, answer] of Object.entries(answers)) {
         for (const [moment, value] of Object.entries(answer)) {
           this.hook.answers[`response[answers][${id}][${moment}]`] = value
         }
       }
       this.hook.updated()
-      this.hook.pushEvent('guest-counted', { counted: true })
+      this.hook.pushEvent('guest-counted', { counted: true, version: this.version })
     })
   }
 
   save() {
+    const version = this.version
     const answers = {}
     this.el.querySelectorAll('#reconsider-form fieldset[id^=statement-]').forEach(field => {
       const id = field.id.slice('statement-'.length)
@@ -154,7 +160,8 @@ export default class GuestResponse {
         await this.commit(pending)
         if (JSON.stringify(pending.answers) === JSON.stringify(answers)) return
       }
-      const operation = { action: 'save', request: crypto.randomUUID(),
+      if (version !== this.version) return
+      const operation = { action: 'save', version, request: crypto.randomUUID(),
         time: Math.floor(Date.now() / 1000), answers, receipt: this.receipt }
       sessionStorage.setItem(this.key, JSON.stringify(operation))
       await this.commit(operation)
@@ -163,9 +170,10 @@ export default class GuestResponse {
 
   async commit(operation) {
     const { receipt } = await this.post(operation)
-    localStorage.setItem(this.key, JSON.stringify({ receipt, expires: (operation.time + 30 * 86400) * 1000 }))
+    if ((operation.version ?? 0) !== this.version) return
+    localStorage.setItem(this.key, JSON.stringify({ receipt, version: this.version, expires: (operation.time + 30 * 86400) * 1000 }))
     sessionStorage.removeItem(this.key)
-    this.hook.pushEvent('guest-counted', { counted: true })
+    this.hook.pushEvent('guest-counted', { counted: true, version: this.version })
   }
 
   remove() {
@@ -185,7 +193,7 @@ export default class GuestResponse {
     this.el.querySelectorAll('input[type=radio]').forEach(input => { input.checked = false })
     this.el.querySelectorAll('[data-reconsider-comment]').forEach(input => { input.value = '' })
     this.hook.updateAnswers()
-    this.hook.pushEvent('guest-counted', { counted: false })
+    this.hook.pushEvent('guest-counted', { counted: false, version: this.version })
   }
 
   claim() {

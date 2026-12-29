@@ -22,7 +22,7 @@ export default {
     this.saveOnReturn = false
     try {
       const draft = JSON.parse(sessionStorage.getItem(this.key))
-      if (draft && Date.now() - draft.savedAt < maxAge &&
+      if (draft && (draft.version ?? 0) === this.guest.version && Date.now() - draft.savedAt < maxAge &&
           (draft.owner === this.owner || draft.owner === 'guest')) {
         this.returningGuest = draft.owner === 'guest' && this.owner !== 'guest' && draft.saveOnReturn
         this.answers = draft.answers || {}
@@ -105,6 +105,11 @@ export default {
   },
 
   updated() {
+    const version = Number(this.el.dataset.resultsVersion)
+    if (this.guest.version !== version) {
+      this.guest.version = version
+      if (this.countedGuest) this.guest.reset()
+    }
     this.countedGuest = this.el.dataset.guestCounted === 'true'
     this.guest.sync()
     const section = this.el.querySelector('#reconsider-save')
@@ -189,6 +194,7 @@ export default {
   saveDraft() {
     try {
       sessionStorage.setItem(this.key, JSON.stringify({
+        version: this.guest.version,
         answers: this.answers,
         comments: this.comments,
         saveOnReturn: this.saveOnReturn,

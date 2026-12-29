@@ -23,7 +23,7 @@ defmodule YouCongressWeb.GuestResponseController do
       {:error, :rate_limited} ->
         error(conn, 429, "rate_limited")
 
-      {:error, reason} when reason in [:spent, :invalid_receipt] ->
+      {:error, reason} when reason in [:spent, :invalid_receipt, :stale_results] ->
         error(conn, 409, "unavailable")
 
       _ ->
@@ -45,6 +45,7 @@ defmodule YouCongressWeb.GuestResponseController do
       |> Repo.preload(:reconsideration_statements, log: false)
 
     with true <- page.published,
+         :ok <- check_version(page, Map.get(params, "version", 0)),
          {:ok, token} <-
            Guest.save(
              page,
@@ -64,6 +65,9 @@ defmodule YouCongressWeb.GuestResponseController do
   defp perform("remove", id, params) do
     with {:ok, :removed} <- Guest.remove(id, params["receipt"]), do: {:ok, %{removed: true}}
   end
+
+  defp check_version(%{results_version: version}, version), do: :ok
+  defp check_version(_, _), do: {:error, :stale_results}
 
   defp error(conn, status, code), do: conn |> put_status(status) |> json(%{error: code})
 end

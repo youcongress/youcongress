@@ -117,6 +117,29 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     {:noreply, assign(socket, :load_video, false)}
   end
 
+  def handle_event("delete-all-results", %{"version" => version}, socket) do
+    %{current_user: user, reconsideration: page} = socket.assigns
+
+    if Accounts.admin?(user) and version == to_string(page.results_version) do
+      case Reconsiderations.delete_all_results(user, page) do
+        {:ok, _} ->
+          {:noreply, put_flash(socket, :info, gettext("All results have been deleted."))}
+
+        {:error, _} ->
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             gettext("Could not delete results. Refresh the page and try again.")
+           )}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("delete-all-results", _, socket), do: {:noreply, socket}
+
   def handle_event("filter-results", %{"segment" => segment}, socket) do
     if socket.assigns.stats && Map.has_key?(socket.assigns.stats, segment),
       do: {:noreply, assign(socket, :segment, segment)},
@@ -126,8 +149,8 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   # Guest answers and receipts travel separately, without the account session.
   def handle_event(
         "guest-counted",
-        %{"counted" => counted},
-        %{assigns: %{current_user: nil}} = socket
+        %{"counted" => counted, "version" => version},
+        %{assigns: %{current_user: nil, reconsideration: %{results_version: version}}} = socket
       )
       when is_boolean(counted) do
     {:noreply, socket |> assign(guest_counted: counted, segment: "all") |> refresh_results()}
@@ -215,6 +238,28 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
   def handle_event("remove-response", _params, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_info({:results_deleted, version}, socket) do
+    %{reconsideration: page, can_manage_reconsideration: manager, show_results: showing} =
+      socket.assigns
+
+    if version > page.results_version do
+      {:noreply,
+       socket
+       |> assign(
+         reconsideration: %{page | results_version: version},
+         guest_counted: false,
+         completed: false,
+         personal_responses: %{},
+         show_results: manager and showing,
+         segment: "all",
+         form_params: @empty_response_params
+       )
+       |> refresh_results()}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info(:results_changed, socket) do
     {:noreply, socket |> refresh_results() |> refresh_activity()}
   end
@@ -352,13 +397,9 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       segment =
         if Map.has_key?(stats, socket.assigns.segment), do: socket.assigns.segment, else: "all"
 
-      assign(socket,
-        stats: stats,
-        segment: segment,
-        participant_count: stats["all"].total_participants
-      )
+      assign(socket, stats: stats, segment: segment)
     else
-      assign(socket, stats: nil, participant_count: Reconsiderations.participant_count(page.id))
+      assign(socket, stats: nil)
     end
   end
 
@@ -471,6 +512,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
       data-completed={to_string(@completed)}
       data-guest-counted={to_string(@guest_counted)}
       data-page-id={@reconsideration.id}
+      data-results-version={@reconsideration.results_version}
       data-guest-url={~p"/reconsider/anonymous"}
       data-can-transfer={to_string(VotingConsent.accepted?(@current_user))}
       data-receipt-error={
@@ -557,13 +599,14 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
           {gettext("Created on YouCongress by")} {author_name(@reconsideration.creator)}
         </p>
         <p
+          :if={@show_results || @guest_counted}
           id="reconsider-participants"
           aria-live="polite"
           aria-atomic="true"
           class="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-600"
         >
           <.icon name="hero-users" class="h-4 w-4" />
-          {ngettext("%{count} participant", "%{count} participants", @participant_count)}
+          {ngettext("%{count} participant", "%{count} participants", @stats["all"].total_participants)}
         </p>
         <%= if video_id = YouTube.video_id(@reconsideration) do %>
           <div class="mx-auto mt-6 aspect-video max-w-lg overflow-hidden rounded-xl bg-gray-100 shadow-sm">
@@ -1077,6 +1120,25 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             reconsideration_id={@reconsideration.id}
             items={@reconsideration.reconsideration_statements}
           />
+          <div
+            :if={Accounts.admin?(@current_user) && @stats["all"].total_participants > 0}
+            class="border-t border-gray-200 pt-4 text-center"
+          >
+            <button
+              id="reconsider-delete-all-results"
+              type="button"
+              phx-click="delete-all-results"
+              phx-value-version={@reconsideration.results_version}
+              data-confirm={
+                gettext(
+                  "Permanently delete all responses and results for this Reconsider page? Everyone can vote again. Site-wide votes, opinions, Council memberships and activity counts will remain. This cannot be undone."
+                )
+              }
+              class="rounded-md border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+            >
+              {gettext("Delete all results")}
+            </button>
+          </div>
           <div :if={@completed} id="reconsider-response-actions" class="pt-2 text-center">
             <button
               id="remove-reconsider-response"

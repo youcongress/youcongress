@@ -26,6 +26,13 @@ defmodule YouCongress.Reconsiderations.Updates do
     |> Enum.each(&results_changed/1)
   end
 
+  def results_deleted({:ok, version} = result, id) do
+    PubSub.broadcast(YouCongress.PubSub, "reconsider:#{id}", {:results_deleted, version})
+    result
+  end
+
+  def results_deleted(error, _id), do: error
+
   def results_changed({:ok, _} = result, id) do
     results_changed(id)
     result

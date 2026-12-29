@@ -255,8 +255,9 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
   await expect(page.locator('#reconsider-share-banner')).toBeVisible();
   const url = page.url();
   const count = page.locator('#reconsider-participants');
-  await expect(count).toHaveText('0 participants');
+  await expect(count).toHaveCount(0);
   await page.locator('#reconsider-see-results').click();
+  await expect(count).toHaveText('0 participants');
   await page.locator('#reconsider-counts summary').click();
   const summary = page.locator('#reconsider-summary');
   const filters = page.locator('#reconsider-segments');
@@ -300,6 +301,7 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
     try {
       for (const voter of [second, third]) {
         await live(voter, url);
+        await expect(voter.locator('#reconsider-participants')).toHaveCount(0);
         await voter.locator('input[name$="[before]"][value=against]').locator('..').click();
         await voter.locator('input[name$="[after]"][value=for]').locator('..').click();
         await expect(voter.locator('#reconsider-results')).toBeVisible();
@@ -320,6 +322,44 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
       await second.close();
       await third.close();
     }
+  } finally {
+    await guest.close();
+  }
+});
+
+test('admin can cancel or confirm deleting results and guests can vote again', async ({ page, seed, browser }) => {
+  await logIn(page, seed, seed.adminEmail, '/reconsider/new');
+  await expect(page.locator('[data-phx-main]')).toHaveClass(/phx-connected/);
+  await page.getByLabel('Title (maximum 90 characters)', { exact: true }).fill(`Reset results ${randomUUID()}`);
+  await page.getByLabel('Article or video URL').fill('https://example.com/trees');
+  await page.locator('#statement-search').fill('plant more trees');
+  await page.locator(`#statement-result-${seed.statement.id}`).click();
+  await page.getByRole('button', { name: 'Create Reconsider page' }).click();
+  await expect(page).toHaveURL(/\/@e2eadmin\/r\//);
+  const guest = await browser.newPage();
+  try {
+    await live(guest, page.url());
+    await page.locator('#reconsider-see-results').click();
+    const vote = async () => {
+      await guest.locator('input[name$="[before]"][value=against]').locator('..').click();
+      await guest.locator('input[name$="[after]"][value=for]').locator('..').click();
+      await expect(guest.locator('#reconsider-participants')).toHaveText('1 participant');
+    };
+    await vote();
+    const reset = page.getByRole('button', { name: 'Delete all results' });
+    page.once('dialog', dialog => dialog.dismiss());
+    await reset.click();
+    await expect(page.locator('#reconsider-summary')).toContainText('1 of 1 changed');
+    page.once('dialog', dialog => dialog.accept());
+    await reset.click();
+    await expect(page.locator('#reconsider-summary')).toHaveText('No responses yet.');
+    await expect(reset).toHaveCount(0);
+    await expect(guest.locator('#reconsider-results')).toHaveCount(0);
+    await expect(guest.locator('#reconsider-form input:checked')).toHaveCount(0);
+    await expect(guest.locator('#reconsider-participants')).toHaveCount(0);
+    await vote();
+    await guest.reload();
+    await expect(guest.locator('#reconsider-participants')).toHaveText('1 participant');
   } finally {
     await guest.close();
   }
