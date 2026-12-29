@@ -347,12 +347,25 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
     page = socket.assigns.reconsideration
 
     if socket.assigns.show_results or socket.assigns.guest_counted do
-      stats = Reconsiderations.result_stats(page)
-      assign(socket, stats: stats, participant_count: stats["all"].total_participants)
+      stats = page |> Reconsiderations.result_stats() |> hide_empty_unverified()
+
+      segment =
+        if Map.has_key?(stats, socket.assigns.segment), do: socket.assigns.segment, else: "all"
+
+      assign(socket,
+        stats: stats,
+        segment: segment,
+        participant_count: stats["all"].total_participants
+      )
     else
       assign(socket, stats: nil, participant_count: Reconsiderations.participant_count(page.id))
     end
   end
+
+  defp hide_empty_unverified(%{"unverified" => %{total_participants: 0}} = stats),
+    do: Map.delete(stats, "unverified")
+
+  defp hide_empty_unverified(stats), do: stats
 
   defp segment_label("all"), do: gettext("All")
   defp segment_label("anonymous"), do: gettext("Anonymous")
@@ -943,6 +956,7 @@ defmodule YouCongressWeb.ReconsiderLive.Show do
             >
               <button
                 :for={segment <- Reconsiderations.segments()}
+                :if={Map.has_key?(@stats, segment)}
                 type="button"
                 phx-click="filter-results"
                 phx-value-segment={segment}

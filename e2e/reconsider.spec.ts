@@ -261,7 +261,7 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
   const summary = page.locator('#reconsider-summary');
   const filters = page.locator('#reconsider-segments');
   await expect(summary).toHaveText('No responses yet.');
-  await expect(filters.getByRole('button')).toHaveCount(5);
+  await expect(filters.getByRole('button')).toHaveCount(4);
   // A separate browser session sees the actual public page, without creator controls.
   const guest = await page.context().browser()!.newContext();
   try {
@@ -278,7 +278,7 @@ test('creates a Reconsider page with a searchable statement', async ({ page, see
     await expect(count).toHaveText('1 participant');
     await expect(summary).toContainText('1 of 1 changed');
     await expect(filters.getByRole('button')).toHaveText([
-      'All (1)', 'Anonymous (1)', 'Email verified (0)', 'Phone verified (0)', 'Unverified (0)'
+      'All (1)', 'Anonymous (1)', 'Email verified (0)', 'Phone verified (0)'
     ]);
     await filters.getByRole('button', { name: 'Email verified (0)' }).click();
     await expect(summary).toHaveText('No responses yet.');

@@ -132,7 +132,7 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
            )
 
     assert has_element?(view, "#reconsider-segments", "Anonymous (1)")
-    assert has_element?(view, "#reconsider-segments", "Unverified (0)")
+    refute has_element?(view, "#reconsider-segments [phx-value-segment=unverified]")
     assert has_element?(view, "[id^=transition-]", "1 response (100%)")
     user = user_fixture()
     {:ok, signed_in, _} = live(log_in_user(build_conn(), user), path)
@@ -243,15 +243,29 @@ defmodule YouCongressWeb.ReconsiderLiveTest do
 
     assert has_element?(view, "#reconsider-summary", "No responses yet.")
 
-    for name <- Reconsiderations.segments() do
+    for name <- ~w(all anonymous email phone) do
       assert has_element?(view, "#reconsider-segments [phx-value-segment=#{name}]", "(0)")
     end
 
-    email =
-      user_fixture() |> Ecto.Changeset.change(phone_number_confirmed_at: nil) |> Repo.update!()
+    unverified = "#reconsider-segments [phx-value-segment=unverified]"
+    refute has_element?(view, unverified)
 
+    user = user_fixture(%{}, nil, false)
     answers = %{to_string(id) => %{"before" => "against", "after" => "against"}}
-    {:ok, _} = Reconsiderations.submit_response(c.reconsideration, email, answers, [])
+    {:ok, _} = Reconsiderations.submit_response(c.reconsideration, user, answers, [])
+    assert has_element?(view, unverified, "Unverified (1)")
+    view |> element(unverified) |> render_click()
+    assert has_element?(view, unverified <> "[aria-pressed=true]")
+
+    {:ok, email} = Accounts.confirm_user_email(user)
+    refute has_element?(view, unverified)
+
+    assert has_element?(
+             view,
+             "#reconsider-segments [phx-value-segment=all][aria-pressed=true]",
+             "All (1)"
+           )
+
     selector = "#reconsider-segments [phx-value-segment=email]"
     assert has_element?(view, selector, "Email verified (1)")
     view |> element(selector) |> render_click()
