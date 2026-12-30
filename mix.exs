@@ -64,6 +64,8 @@ defmodule YouCongress.MixProject do
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.15"},
       {:faker, "~> 0.19", only: [:test, :dev]},
+      # Faker pins Makeup to a release before the HTML escaping fix.
+      {:makeup, "~> 1.2.3", only: [:test, :dev], override: true},
       {:mock, "~> 0.3.8", only: :test},
       {:meck, "~> 1.2", only: :test, override: true},
       {:pgvector, "~> 0.4"},
